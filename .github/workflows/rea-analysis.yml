@@ -1,0 +1,98 @@
+name: REA APK Analysis
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Download both ZIP files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p inputs results
+          gh release download v1.0 --repo "$GITHUB_REPOSITORY" \
+            --pattern app1.zip --pattern app2.zip --dir inputs
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile
+          for z in sorted(Path('inputs').glob('*.zip')):
+              dest = Path('inputs') / z.stem
+              dest.mkdir()
+              with zipfile.ZipFile(z) as f:
+                  apks = [i for i in f.infolist() if not i.is_dir() and i.filename.lower().endswith('.apk')]
+                  if not apks:
+                      raise SystemExit(f'No APKs in {z}')
+                  for n, i in enumerate(apks):
+                      target = dest / f'{n:02d}_{Path(i.filename).name}'
+                      with f.open(i) as src, target.open('wb') as out:
+                          import shutil
+                          shutil.copyfileobj(src, out)
+          PY
+
+      - name: Install REA and verified Android provider
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/rea-tools" results
+          JAR="$RUNNER_TEMP/rea-tools/jadx-headless-mcp-0.8.0-all.jar"
+          curl -fL --retry 3 -o "$JAR" https://github.com/1013503897/jadx-headless-mcp/releases/download/v0.8.0/jadx-headless-mcp-0.8.0-all.jar
+          echo "4b9a01c23845c123c217840182d2b5f2c26a7ca20dec3d08810b310fc80a2372  $JAR" | sha256sum -c -
+          echo "REA_JADX_MCP_JAR=$JAR" >> "$GITHUB_ENV"
+          npm install -g rea-agents@latest 2>&1 | tee results/rea-install.log
+          rea --help > results/rea-help.txt
+
+      - name: Install standalone JADX
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/jadx"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/jadx.zip" https://github.com/skylot/jadx/releases/download/v1.5.3/jadx-1.5.3.zip
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
+          chmod +x "$RUNNER_TEMP/jadx/bin/jadx"
+
+      - name: Analyze APKs without running them
+        run: |
+          set +e
+          for apk in inputs/app*/*.apk; do
+            [ -f "$apk" ] || continue
+            app=$(basename "$(dirname "$apk")")
+            part=$(basename "$apk" .apk)
+            out="results/$app/$part"
+            mkdir -p "$out"
+            unzip -l "$apk" > "$out/archive.txt"
+            sha256sum "$apk" > "$out/sha256.txt"
+            if command -v rea >/dev/null && [ -n "${REA_JADX_MCP_JAR:-}" ]; then
+              timeout 150s rea inspect-android-package "$PWD/$apk" --format json --full-output > "$out/rea-package.json" 2> "$out/rea-package.log"
+              echo "REA exit: $?" >> "$out/status.txt"
+            else
+              echo 'REA unavailable' >> "$out/status.txt"
+            fi
+            if [ -x "$RUNNER_TEMP/jadx/bin/jadx" ]; then
+              timeout 240s "$RUNNER_TEMP/jadx/bin/jadx" -j 2 -d "$out/jadx" "$apk" > "$out/jadx.log" 2>&1
+              echo "JADX exit: $?" >> "$out/status.txt"
+            else
+              echo 'JADX unavailable' >> "$out/status.txt"
+            fi
+          done
+          find results -name status.txt -print -exec cat {} \;
+
+      - name: Upload analysis results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA-Analysis
+          path: results/
+          if-no-files-found: error
+          retention-days: 7
