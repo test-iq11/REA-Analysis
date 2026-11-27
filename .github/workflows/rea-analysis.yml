@@ -1,4 +1,4 @@
-name: Specialized APK Analysis
+name: Complete APK Analysis
 on:
   workflow_dispatch:
 permissions:
@@ -6,7 +6,7 @@ permissions:
 jobs:
   analyze:
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    timeout-minutes: 180
     steps:
       - uses: actions/setup-node@v4
         with:
@@ -60,7 +60,7 @@ jobs:
           set +e
           python3 -m venv "$RUNNER_TEMP/hermes-venv"
           source "$RUNNER_TEMP/hermes-venv/bin/activate"
-          pip install 'hermes-dec==0.1.6' > results/hermes/install.log 2>&1
+          pip install 'git+https://github.com/P1sec/hermes-dec.git' > results/hermes/install.log 2>&1
           install_rc=$?
           echo "install=$install_rc" > results/hermes/status.txt
           if [ "$install_rc" -eq 0 ]; then
@@ -105,54 +105,209 @@ jobs:
             if [ "$install_rc" -eq 0 ]; then
               export REA_JADX_MCP_JAR="$JAR"
               rea --help > results/rea/help.txt
-              for app in app1 app2; do
-                apk=$(find "inputs/$app" -maxdepth 1 -name '*_base.apk' -print -quit)
-                if [ -n "$apk" ]; then
-                  timeout 240s rea inspect-android-package "$PWD/$apk" --format json --full-output > "results/rea/$app.json" 2> "results/rea/$app.log"
-                  echo "$app=$?" >> results/rea/status.txt
-                else
-                  echo "$app=missing_base" >> results/rea/status.txt
-                fi
+              for apk in inputs/app*/*.apk; do
+                part=$(basename "$(dirname "$apk")")-$(basename "$apk" .apk)
+                timeout 150s rea inspect-android-package "$PWD/$apk" --format json --full-output > "results/rea/$part.json" 2> "results/rea/$part.log"
+                echo "$part=$?" >> results/rea/status.txt
               done
             fi
           fi
           cat results/rea/status.txt
-      - name: Report actual tool outcomes
+      - name: Extract resources and inspect every APK split
+        run: |
+          set +e
+          mkdir -p results/resources results/jadx results/native
+          curl -fL --retry 3 -o "$RUNNER_TEMP/jadx.zip" https://github.com/skylot/jadx/releases/download/v1.5.3/jadx-1.5.3.zip
+          if [ "$?" = 0 ]; then unzip -qo "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"; fi
+          sudo apt-get install -y apktool > results/resources/apktool-install.log 2>&1
+          python3 - <<'PYS'
+          import csv, hashlib, shutil, zipfile
+          from pathlib import Path, PurePosixPath
+          with open('results/resources/inventory.csv','w',newline='',encoding='utf-8') as f:
+              w=csv.writer(f); w.writerow(['app','split','path','bytes','category'])
+              for apk in sorted(Path('inputs').glob('app*/*.apk')):
+                  out=Path('results/resources')/apk.parent.name/apk.stem
+                  out.mkdir(parents=True,exist_ok=True)
+                  (out/'sha256.txt').write_text(hashlib.sha256(apk.read_bytes()).hexdigest())
+                  with zipfile.ZipFile(apk) as z:
+                      for e in z.infolist():
+                          path=PurePosixPath(e.filename)
+                          if e.is_dir() or path.is_absolute() or '..' in path.parts: continue
+                          ext=path.suffix.lower()
+                          category='image' if ext in ('.png','.jpg','.jpeg','.webp','.svg','.gif','.avif') else 'font' if ext in ('.ttf','.otf','.woff','.woff2') else 'data_or_template' if ext in ('.json','.db','.sqlite','.sqlite3','.html','.xml','.pdf','.docx','.tex','.csv','.js','.txt') else 'native' if ext=='.so' else 'other'
+                          w.writerow([apk.parent.name,apk.name,e.filename,e.file_size,category])
+                          if e.filename.startswith(('assets/','res/','lib/')) or e.filename in ('AndroidManifest.xml','resources.arsc'):
+                              dst=out.joinpath(*path.parts); dst.parent.mkdir(parents=True,exist_ok=True)
+                              with z.open(e) as src,dst.open('wb') as dest: shutil.copyfileobj(src,dest)
+          PYS
+          for apk in inputs/app*/*.apk; do
+            part=$(basename "$(dirname "$apk")")-$(basename "$apk" .apk)
+            mkdir -p "results/jadx/$part"
+            if [ -x "$RUNNER_TEMP/jadx/bin/jadx" ]; then
+              timeout 240s "$RUNNER_TEMP/jadx/bin/jadx" -j 2 -d "results/jadx/$part/output" "$apk" > "results/jadx/$part/run.log" 2>&1
+              echo "$part=$?" >> results/jadx/status.txt
+            else echo "$part=unavailable" >> results/jadx/status.txt; fi
+            if command -v apktool >/dev/null; then
+              timeout 180s apktool d -f -s "$apk" -o "results/resources/decoded/$part" > "results/resources/$part-apktool.log" 2>&1
+              echo "$part=$?" >> results/resources/status.txt
+            else echo "$part=apktool_unavailable" >> results/resources/status.txt; fi
+          done
+          find results/resources -type f -name '*.so' -print0 | while IFS= read -r -d '' lib; do
+            key=$(echo "$lib" | sed 's|/|_|g')
+            readelf -h -d -Ws "$lib" > "results/native/$key.readelf.txt" 2>&1
+            strings -a -n 6 "$lib" > "results/native/$key.strings.txt" 2>&1
+           done
+      - name: Build searchable feature evidence index
+        run: |
+          mkdir -p results/index
+          python3 - <<'PYS'
+          from pathlib import Path
+          import re, csv
+          root=Path('results')
+          patterns={
+           'math_and_science':r'معادلات|معادلة|رياضيات|كيمياء|فيزياء|جذر|كسور|latex|katex|mathquill|equation|fraction|sqrt|integral|chemical|matrix',
+           'grades_and_calculation':r'درجة|درجات|معدل|ناجح|راسب|نسبة|grade|average|rounding|percentage|score|calculate',
+           'exam_editor':r'امتحان|سؤال|أسئلة|قالب|إجابة|exam|question|template|answer|editor',
+           'ui_navigation':r'أيقونة|زر|قائمة|شاشة|navigation|onclick|onpress|ontap|dialog|button|icon|screen',
+           'storage_and_export':r'طباعة|تصدير|نسخ احتياطي|قاعدة البيانات|sqlite|database|backup|export|pdf|print|docx',
+           'drawing_and_tables':r'رسم|جدول|هندسة|drawing|geometry|canvas|table|graph|diagram'}
+          rx={k:re.compile(v,re.I) for k,v in patterns.items()}
+          counts={k:0 for k in rx}; limits={k:25000 for k in rx}
+          with open(root/'index/evidence.tsv','w',encoding='utf-8',newline='') as out:
+              w=csv.writer(out,delimiter='\t'); w.writerow(['category','file','line','candidate_evidence'])
+              for folder in ('hermes','flutter/output/asm','resources','jadx','native'):
+                  for p in (root/folder).rglob('*'):
+                      if not p.is_file() or p.suffix.lower() not in ('.dart','.js','.java','.kt','.xml','.json','.html','.txt','.hasm','.smali','.tex'): continue
+                      if p.stat().st_size>160_000_000: continue
+                      try:
+                          with p.open(encoding='utf-8',errors='replace') as f:
+                              for i,line in enumerate(f,1):
+                                  for cat,pat in rx.items():
+                                      if counts[cat]>=limits[cat]: continue
+                                      m=pat.search(line)
+                                      if m:
+                                          counts[cat]+=1; w.writerow([cat,str(p.relative_to(root)),i,line[max(0,m.start()-180):m.end()+350].strip()])
+                      except OSError: pass
+          (root/'index/README.txt').write_text('Keyword matches are leads, not verified functions or formulas. Counts are capped at 25000 per category.\n'+str(counts))
+          PYS
+      - name: Prepare offline emulator exploration
+        run: |
+          mkdir -p results/runtime
+          cat > "$RUNNER_TEMP/explore.py" <<'PYS'
+          from pathlib import Path
+          import subprocess as sp, time, xml.etree.ElementTree as ET, re, hashlib, json, collections
+          root=Path('results/runtime')
+          def adb(*args, timeout=25):
+              try: return sp.run(['adb',*args],capture_output=True,timeout=timeout)
+              except sp.TimeoutExpired: return sp.CompletedProcess(args,124,b'',b'timeout')
+          def txt(r): return (r.stdout+r.stderr).decode('utf-8','replace')
+          def shell(*args,timeout=25): return adb('shell',*args,timeout=timeout)
+          (root/'device.txt').write_text(txt(shell('getprop')))
+          # Prevent app network interactions and do not enter accounts or personal data.
+          for cmd in [('cmd','connectivity','airplane-mode','enable'),('svc','wifi','disable'),('svc','data','disable')]:
+              shell(*cmd)
+          for app,pkg in [('app1','iq.s1.app'),('app2','com.aljoudstudio.waraqa')]:
+              out=root/app; out.mkdir(exist_ok=True)
+              files=sorted(Path('inputs',app).glob('*.apk'))
+              install=adb('install-multiple','-r',*[str(p) for p in files],timeout=120)
+              (out/'install.log').write_text(txt(install))
+              if install.returncode or 'Success' not in txt(install):
+                  (out/'status.txt').write_text('install_failed'); continue
+              shell('logcat','-c')
+              launch=shell('cmd','package','resolve-activity','--brief',pkg)
+              component=txt(launch).strip().splitlines()[-1] if txt(launch).strip() else ''
+              (out/'launcher.txt').write_text(txt(launch))
+              if not component.startswith(pkg+'/'):
+                  (out/'status.txt').write_text('launcher_not_found'); continue
+              def start():
+                  shell('am','force-stop',pkg); shell('am','start','-W','-n',component); time.sleep(3)
+              def dump():
+                  shell('uiautomator','dump','/sdcard/analysis.xml',timeout=12)
+                  data=adb('exec-out','cat','/sdcard/analysis.xml').stdout
+                  try: tree=ET.fromstring(data)
+                  except ET.ParseError: return data,None
+                  return data,tree
+              def label(n): return ' '.join(n.get(k,'') for k in ('text','content-desc','resource-id')).strip()
+              blocked=re.compile(r'حذف|مسح|شراء|دفع|اشتراك|تسجيل|اتصال|إرسال|مشاركة|استيراد|استرجاع|delete|remove|reset|purchase|subscribe|login|sign.in|send|share|restore|import|payment|permission|allow',re.I)
+              def buttons(tree):
+                  found=[]
+                  for n in tree.iter('node'):
+                      if n.get('package')!=pkg or n.get('clickable')!='true' or n.get('enabled')!='true' or 'EditText' in n.get('class',''): continue
+                      l=label(n) or ' '.join(label(c) for c in n.iter('node') if c is not n).strip()
+                      if not l or blocked.search(l): continue
+                      coords=re.findall(r'\d+',n.get('bounds',''))
+                      if len(coords)!=4: continue
+                      x,y,X,Y=map(int,coords)
+                      if X>x and Y>y: found.append((l,(x+X)//2,(y+Y)//2))
+                  return list(dict.fromkeys(found))
+              todo=collections.deque([[]]); seen=set(); visited=[]; deadline=time.monotonic()+480; attempts=0
+              while todo and len(seen)<30 and attempts<55 and time.monotonic()<deadline:
+                  path=todo.popleft(); attempts+=1; start()
+                  valid=True
+                  for key in path:
+                      _,tree=dump()
+                      if tree is None: valid=False; break
+                      matches=[b for b in buttons(tree) if b[0]==key]
+                      if not matches: valid=False; break
+                      _,x,y=matches[0]; shell('input','tap',str(x),str(y)); time.sleep(1.5)
+                  if not valid: continue
+                  data,tree=dump()
+                  if tree is None:
+                      if not path:
+                          (out/'initial.png').write_bytes(adb('exec-out','screencap','-p').stdout)
+                          (out/'initial-xml-error.txt').write_bytes(data)
+                      continue
+                  if not any(n.get('package')==pkg for n in tree.iter('node')):
+                      if not path:
+                          (out/'blocked.png').write_bytes(adb('exec-out','screencap','-p').stdout)
+                          (out/'blocked.xml').write_bytes(data)
+                      continue
+                  signature=hashlib.sha256(str([(n.get('class'),label(n),n.get('bounds')) for n in tree.iter('node')]).encode()).hexdigest()
+                  if signature in seen: continue
+                  seen.add(signature); idx=f'{len(seen):03}'
+                  (out/(idx+'.xml')).write_bytes(data)
+                  (out/(idx+'.png')).write_bytes(adb('exec-out','screencap','-p').stdout)
+                  opts=buttons(tree)
+                  visited.append({'screen':idx,'path':path,'visible_click_targets':opts})
+                  (out/'navigation.json').write_text(json.dumps(visited,ensure_ascii=False,indent=2))
+                  if len(path)<4:
+                      for l,_,_ in opts[:12]:
+                          if len(todo)<100: todo.append(path+[l])
+              (out/'logcat.txt').write_text(txt(shell('logcat','-d','-t','2000',timeout=30)))
+              (out/'status.txt').write_text(f'screens={len(seen)} attempts={attempts}; bounded offline exploration, not exhaustive')
+              shell('am','force-stop',pkg)
+          PYS
+          sudo chmod a+rw /dev/kvm
+      - name: Run Android emulator and capture screens
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python3 "$RUNNER_TEMP/explore.py"
+      - name: Report all outcomes
         if: always()
         run: |
-          python3 - <<'PY'
+          python3 - <<'PYS'
           from pathlib import Path
           import os
-          summary=['# Specialized analysis','', 'Exit code 0 means the command completed; it does not prove complete recovery.','']
-          for folder in ('hermes','flutter','rea'):
-              p=Path('results')/folder/'status.txt'
-              summary += ['## '+folder, '```', p.read_text().strip() if p.exists() else 'Not run', '```','']
-          report='\n'.join(summary)
-          Path('results').mkdir(exist_ok=True)
-          Path('results/SUMMARY.md').write_text(report)
-          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write(report+'\n')
-          print(report)
-          PY
-      - name: Upload Hermes results
+          r=Path('results');r.mkdir(exist_ok=True)
+          lines=['# Complete APK analysis','', 'Tool success does not mean complete source recovery. Keyword matches are leads only. Runtime exploration is limited to reachable offline screens and may fail on ARM compatibility.','']
+          for name in ('hermes','flutter','rea','resources','jadx','runtime/app1','runtime/app2'):
+              p=r/name/'status.txt'; lines += ['## '+name,'```',p.read_text().strip() if p.exists() else 'Not run or failed before producing status','```','']
+          for name in ('resources','index','native','runtime'):
+              folder=r/name; lines.append(f'{name}: {sum(1 for f in folder.rglob("*") if f.is_file())} files')
+          report='\n'.join(lines)+'\n'; (r/'SUMMARY.md').write_text(report)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write(report)
+          PYS
+      - name: Upload one complete analysis archive
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Hermes-Analysis
-          path: results/hermes/
+          name: Complete-APK-Analysis
+          path: results/
           retention-days: 7
-      - name: Upload Flutter results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Flutter-Analysis
-          path: results/flutter/
-          retention-days: 7
-      - name: Upload REA and summary
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: REA-Retry
-          path: |
-            results/rea/
-            results/SUMMARY.md
-          retention-days: 7
+          if-no-files-found: error
