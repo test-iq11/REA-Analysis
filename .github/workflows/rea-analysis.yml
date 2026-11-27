@@ -1,15 +1,12 @@
-name: REA APK Analysis
-
+name: Specialized APK Analysis
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   analyze:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
     steps:
       - uses: actions/setup-node@v4
         with:
@@ -18,81 +15,144 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-
-      - name: Download both ZIP files
+      - name: Download and extract analysis inputs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p inputs results
-          gh release download v1.0 --repo "$GITHUB_REPOSITORY" \
-            --pattern app1.zip --pattern app2.zip --dir inputs
-          python - <<'PY'
+          mkdir -p inputs results/hermes results/flutter results/rea
+          gh release download v1.0 --repo "$GITHUB_REPOSITORY" --pattern app1.zip --pattern app2.zip --dir inputs
+          python3 - <<'PY'
           from pathlib import Path
-          import zipfile
-          for z in sorted(Path('inputs').glob('*.zip')):
-              dest = Path('inputs') / z.stem
+          from zipfile import ZipFile
+          import shutil, struct
+          for app in ('app1','app2'):
+              dest = Path('inputs') / app
               dest.mkdir()
-              with zipfile.ZipFile(z) as f:
-                  apks = [i for i in f.infolist() if not i.is_dir() and i.filename.lower().endswith('.apk')]
-                  if not apks:
-                      raise SystemExit(f'No APKs in {z}')
-                  for n, i in enumerate(apks):
-                      target = dest / f'{n:02d}_{Path(i.filename).name}'
-                      with f.open(i) as src, target.open('wb') as out:
-                          import shutil
-                          shutil.copyfileobj(src, out)
+              with ZipFile(Path('inputs') / (app+'.zip')) as z:
+                  for i, entry in enumerate(z.infolist()):
+                      if entry.is_dir() or not entry.filename.lower().endswith('.apk'):
+                          continue
+                      apk = dest / (str(i)+'_'+Path(entry.filename).name)
+                      with z.open(entry) as src, apk.open('wb') as out:
+                          shutil.copyfileobj(src,out)
+              for apk in dest.glob('*.apk'):
+                  with ZipFile(apk) as z:
+                      for entry in z.namelist():
+                          target = None
+                          if app == 'app1' and entry == 'assets/index.android.bundle':
+                              target = dest / 'index.android.bundle'
+                          if app == 'app2' and entry in ('lib/arm64-v8a/libapp.so','lib/arm64-v8a/libflutter.so'):
+                              target = dest / 'arm64' / Path(entry).name
+                          if target:
+                              target.parent.mkdir(exist_ok=True,parents=True)
+                              with z.open(entry) as src, target.open('wb') as out:
+                                  shutil.copyfileobj(src,out)
+          bundle=Path('inputs/app1/index.android.bundle')
+          assert bundle.is_file(), 'Missing Hermes bundle'
+          with bundle.open('rb') as f:
+              header=f.read(12)
+          print('Hermes bytecode version:',struct.unpack_from('<I',header,8)[0])
+          for name in ('libapp.so','libflutter.so'):
+              assert (Path('inputs/app2/arm64') / name).is_file(), name
           PY
-
-      - name: Install REA and verified Android provider
-        continue-on-error: true
-        run: |
-          mkdir -p "$RUNNER_TEMP/rea-tools" results
-          JAR="$RUNNER_TEMP/rea-tools/jadx-headless-mcp-0.8.0-all.jar"
-          curl -fL --retry 3 -o "$JAR" https://github.com/1013503897/jadx-headless-mcp/releases/download/v0.8.0/jadx-headless-mcp-0.8.0-all.jar
-          echo "4b9a01c23845c123c217840182d2b5f2c26a7ca20dec3d08810b310fc80a2372  $JAR" | sha256sum -c -
-          echo "REA_JADX_MCP_JAR=$JAR" >> "$GITHUB_ENV"
-          npm install -g rea-agents@latest 2>&1 | tee results/rea-install.log
-          rea --help > results/rea-help.txt
-
-      - name: Install standalone JADX
-        continue-on-error: true
-        run: |
-          mkdir -p "$RUNNER_TEMP/jadx"
-          curl -fL --retry 3 -o "$RUNNER_TEMP/jadx.zip" https://github.com/skylot/jadx/releases/download/v1.5.3/jadx-1.5.3.zip
-          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
-          chmod +x "$RUNNER_TEMP/jadx/bin/jadx"
-
-      - name: Analyze APKs without running them
+      - name: Analyze Hermes bytecode (app1)
         run: |
           set +e
-          for apk in inputs/app*/*.apk; do
-            [ -f "$apk" ] || continue
-            app=$(basename "$(dirname "$apk")")
-            part=$(basename "$apk" .apk)
-            out="results/$app/$part"
-            mkdir -p "$out"
-            unzip -l "$apk" > "$out/archive.txt"
-            sha256sum "$apk" > "$out/sha256.txt"
-            if command -v rea >/dev/null && [ -n "${REA_JADX_MCP_JAR:-}" ]; then
-              timeout 150s rea inspect-android-package "$PWD/$apk" --format json --full-output > "$out/rea-package.json" 2> "$out/rea-package.log"
-              echo "REA exit: $?" >> "$out/status.txt"
-            else
-              echo 'REA unavailable' >> "$out/status.txt"
+          python3 -m venv "$RUNNER_TEMP/hermes-venv"
+          source "$RUNNER_TEMP/hermes-venv/bin/activate"
+          pip install 'hermes-dec==0.1.6' > results/hermes/install.log 2>&1
+          install_rc=$?
+          echo "install=$install_rc" > results/hermes/status.txt
+          if [ "$install_rc" -eq 0 ]; then
+            timeout 180s hbc-file-parser inputs/app1/index.android.bundle > results/hermes/headers.txt 2> results/hermes/headers.log
+            echo "headers=$?" >> results/hermes/status.txt
+            timeout 600s hbc-disassembler inputs/app1/index.android.bundle results/hermes/bundle.hasm > results/hermes/disassemble.log 2>&1
+            echo "disassemble=$?" >> results/hermes/status.txt
+            timeout 600s hbc-decompiler inputs/app1/index.android.bundle results/hermes/bundle.js > results/hermes/decompile.log 2>&1
+            echo "decompile=$?" >> results/hermes/status.txt
+          fi
+          cat results/hermes/status.txt
+      - name: Analyze Flutter AOT (app2)
+        run: |
+          set +e
+          sudo apt-get update > results/flutter/install.log 2>&1
+          sudo apt-get install -y python3-pyelftools python3-requests git cmake ninja-build build-essential pkg-config libicu-dev libcapstone-dev >> results/flutter/install.log 2>&1
+          dep_rc=$?
+          echo "dependencies=$dep_rc" > results/flutter/status.txt
+          if [ "$dep_rc" -eq 0 ]; then
+            git clone --depth 1 https://github.com/worawit/blutter.git "$RUNNER_TEMP/blutter" > results/flutter/clone.log 2>&1
+            clone_rc=$?
+            echo "clone=$clone_rc" >> results/flutter/status.txt
+            if [ "$clone_rc" -eq 0 ]; then
+              git -C "$RUNNER_TEMP/blutter" rev-parse HEAD > results/flutter/tool-commit.txt
+              timeout 3300s /usr/bin/python3 "$RUNNER_TEMP/blutter/blutter.py" "$PWD/inputs/app2/arm64" "$PWD/results/flutter/output" > results/flutter/blutter.log 2>&1
+              echo "blutter=$?" >> results/flutter/status.txt
             fi
-            if [ -x "$RUNNER_TEMP/jadx/bin/jadx" ]; then
-              timeout 240s "$RUNNER_TEMP/jadx/bin/jadx" -j 2 -d "$out/jadx" "$apk" > "$out/jadx.log" 2>&1
-              echo "JADX exit: $?" >> "$out/status.txt"
-            else
-              echo 'JADX unavailable' >> "$out/status.txt"
+          fi
+          cat results/flutter/status.txt
+      - name: Retry REA using matching provider
+        run: |
+          set +e
+          JAR="$RUNNER_TEMP/jadx-headless-mcp-0.7.1-all.jar"
+          curl -fL --retry 3 -o "$JAR" https://github.com/1013503897/jadx-headless-mcp/releases/download/v0.7.1/jadx-headless-mcp-0.7.1-all.jar > results/rea/provider.log 2>&1
+          echo '6e5eacf500b64292bfb73c49797c1958f6ee44646e43e868039ae7feb573ff75  '"$JAR" | sha256sum -c - >> results/rea/provider.log 2>&1
+          verify_rc=$?
+          echo "provider_verification=$verify_rc" > results/rea/status.txt
+          if [ "$verify_rc" -eq 0 ]; then
+            npm install -g rea-agents@6.10.1 > results/rea/install.log 2>&1
+            install_rc=$?
+            echo "install=$install_rc" >> results/rea/status.txt
+            if [ "$install_rc" -eq 0 ]; then
+              export REA_JADX_MCP_JAR="$JAR"
+              rea --help > results/rea/help.txt
+              for app in app1 app2; do
+                apk=$(find "inputs/$app" -maxdepth 1 -name '*_base.apk' -print -quit)
+                if [ -n "$apk" ]; then
+                  timeout 240s rea inspect-android-package "$PWD/$apk" --format json --full-output > "results/rea/$app.json" 2> "results/rea/$app.log"
+                  echo "$app=$?" >> results/rea/status.txt
+                else
+                  echo "$app=missing_base" >> results/rea/status.txt
+                fi
+              done
             fi
-          done
-          find results -name status.txt -print -exec cat {} \;
-
-      - name: Upload analysis results
+          fi
+          cat results/rea/status.txt
+      - name: Report actual tool outcomes
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          summary=['# Specialized analysis','', 'Exit code 0 means the command completed; it does not prove complete recovery.','']
+          for folder in ('hermes','flutter','rea'):
+              p=Path('results')/folder/'status.txt'
+              summary += ['## '+folder, '```', p.read_text().strip() if p.exists() else 'Not run', '```','']
+          report='\n'.join(summary)
+          Path('results').mkdir(exist_ok=True)
+          Path('results/SUMMARY.md').write_text(report)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write(report+'\n')
+          print(report)
+          PY
+      - name: Upload Hermes results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: REA-Analysis
-          path: results/
-          if-no-files-found: error
+          name: Hermes-Analysis
+          path: results/hermes/
+          retention-days: 7
+      - name: Upload Flutter results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Flutter-Analysis
+          path: results/flutter/
+          retention-days: 7
+      - name: Upload REA and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA-Retry
+          path: |
+            results/rea/
+            results/SUMMARY.md
           retention-days: 7
