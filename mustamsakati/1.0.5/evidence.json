@@ -1,0 +1,1187 @@
+{
+  "method": "static",
+  "archive": {
+    "file": "app1.zip",
+    "size": 26821535,
+    "sha256": "0bcfaf230b7e4cf2da5f57d050bbb65a857ed394fd16342c48ff402bf4288bb1",
+    "apks": [
+      {
+        "file": "base.apk",
+        "size": 14970925,
+        "sha256": "1efbca77c61c42a38333f749094b18fbc6407496fb0d2553dd1a70f677e8cbb9"
+      },
+      {
+        "file": "split_config.ar.apk",
+        "size": 49362,
+        "sha256": "02ec738e28ea833d3ebcd87d06adbe6314067cd305792adc77a73c1f7a367d2e"
+      },
+      {
+        "file": "split_config.arm64_v8a.apk",
+        "size": 41218853,
+        "sha256": "07497f78aadc0aadead9fe15140a0cb05869f057b08c63a9d2f071fb5e5d24bb"
+      },
+      {
+        "file": "split_config.xhdpi.apk",
+        "size": 73478,
+        "sha256": "a2ead05d5547a93288d104beee51463cbd481c0406b9791f4e61b6d76d680d44"
+      }
+    ]
+  },
+  "rea": {
+    "version": "6.10.1",
+    "evidence": [
+      {
+        "file": "base.apk",
+        "id": "ev_d9ab206f32bd9d7f9da73cc819644c3717a9553da9872a61173cf22d4a3d55e6",
+        "operation": "inspect_android_package",
+        "provider": {
+          "id": "jadx",
+          "name": "JADX headless",
+          "version": "0.7.1"
+        },
+        "result": {
+          "package_name": "iq.mustamsakati.app",
+          "version_name": "1.0.5",
+          "version_code": "6",
+          "min_sdk": "32",
+          "target_sdk": "36",
+          "permissions": [
+            "android.permission.INTERNET",
+            "android.permission.CAMERA",
+            "android.permission.WRITE_EXTERNAL_STORAGE",
+            "android.permission.READ_EXTERNAL_STORAGE",
+            "android.permission.ACCESS_NETWORK_STATE",
+            "android.permission.USE_BIOMETRIC",
+            "android.permission.USE_FINGERPRINT",
+            "com.google.android.gms.permission.AD_ID",
+            "android.permission.ACCESS_ADSERVICES_AD_ID",
+            "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
+            "android.permission.ACCESS_ADSERVICES_TOPICS",
+            "android.permission.WAKE_LOCK",
+            "android.permission.FOREGROUND_SERVICE",
+            "iq.mustamsakati.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            "com.android.vending.CHECK_LICENSE"
+          ],
+          "class_count": 10428,
+          "resource_count": 350,
+          "signature_verification": "not_performed"
+        }
+      },
+      {
+        "file": "split_config.ar.apk",
+        "id": "ev_f8bbd98846e8d81829cfb424e9f2456134ab06f4cd739b810f9fcbc2396abc1e",
+        "operation": "inspect_android_package",
+        "provider": {
+          "id": "jadx",
+          "name": "JADX headless",
+          "version": "0.7.1"
+        },
+        "result": {
+          "package_name": "iq.mustamsakati.app",
+          "version_name": null,
+          "version_code": "6",
+          "min_sdk": "32",
+          "target_sdk": null,
+          "permissions": [],
+          "class_count": 1,
+          "resource_count": 3,
+          "signature_verification": "not_performed"
+        }
+      },
+      {
+        "file": "split_config.arm64_v8a.apk",
+        "id": "ev_1ae509c0656b3115072dc8e749ef3f559987167992b36debe157ca6f9bc34994",
+        "operation": "inspect_android_package",
+        "provider": {
+          "id": "jadx",
+          "name": "JADX headless",
+          "version": "0.7.1"
+        },
+        "result": {
+          "package_name": "iq.mustamsakati.app",
+          "version_name": null,
+          "version_code": "6",
+          "min_sdk": "32",
+          "target_sdk": null,
+          "permissions": [],
+          "class_count": 0,
+          "resource_count": 10,
+          "signature_verification": "not_performed"
+        }
+      },
+      {
+        "file": "split_config.xhdpi.apk",
+        "id": "ev_1c6443dec018dc385739aad10a3c79166b3ca4bf94be5ab874b21a17be7ad3e0",
+        "operation": "inspect_android_package",
+        "provider": {
+          "id": "jadx",
+          "name": "JADX headless",
+          "version": "0.7.1"
+        },
+        "result": {
+          "package_name": "iq.mustamsakati.app",
+          "version_name": null,
+          "version_code": "6",
+          "min_sdk": "32",
+          "target_sdk": null,
+          "permissions": [],
+          "class_count": 1,
+          "resource_count": 38,
+          "signature_verification": "not_performed"
+        }
+      }
+    ]
+  },
+  "craft_anything": {
+    "version": "0.6.1",
+    "evidence": [
+      {
+        "id": "ev_3eba5074368ca75c18521a5ca196ec7ee8c916efb1968cf30e2078d68d41bea6",
+        "operation": "android_package_show",
+        "subject": {
+          "kind": "apk",
+          "name": "base.apk",
+          "sha256": "1efbca77c61c42a38333f749094b18fbc6407496fb0d2553dd1a70f677e8cbb9"
+        },
+        "coverage": {
+          "status": "complete"
+        },
+        "limitations": [
+          {
+            "code": "verification_scope",
+            "message": "Signatures ARE verified cryptographically here (v2/v3 signature over the signed data plus a recomputed APK content digest; v1 PKCS#7 over the .SF plus MANIFEST.MF per-file digests). NOT checked: certificate revocation, v3 key-rotation lineage/proof-of-rotation, rollback protection, source-stamp, and whether the signing certificate is one you trust (the certificate SHA-256 fingerprint is reported so you can compare it yourself)."
+          }
+        ],
+        "result": {
+          "package": "iq.mustamsakati.app",
+          "version_name": "1.0.5",
+          "version_code": "6",
+          "min_sdk": "32",
+          "target_sdk": "36",
+          "dex": [
+            {
+              "bytes": 8643340,
+              "checksum_ok": true,
+              "classes": 10953,
+              "fields": 37100,
+              "methods": 51796,
+              "name": "classes.dex",
+              "sha256": "ab7db43ce1e0674d743abed74def0e2872b1a3118bbff565651760c917cc4307",
+              "strings": 43426,
+              "version": "037"
+            }
+          ],
+          "native_libraries": {},
+          "component_count": 35,
+          "exported_components": [
+            {
+              "authorities": null,
+              "enabled": null,
+              "exported": true,
+              "exported_attribute": true,
+              "intent_filters": [
+                {
+                  "actions": [
+                    "android.intent.action.MAIN"
+                  ],
+                  "categories": [
+                    "android.intent.category.LAUNCHER"
+                  ],
+                  "data": []
+                }
+              ],
+              "kind": "activity",
+              "name": "iq.mustamsakati.app.MainActivity",
+              "permission": null,
+              "read_permission": null,
+              "write_permission": null
+            },
+            {
+              "authorities": null,
+              "enabled": null,
+              "exported": true,
+              "exported_attribute": true,
+              "intent_filters": [],
+              "kind": "service",
+              "name": "androidx.work.impl.background.systemjob.SystemJobService",
+              "permission": "android.permission.BIND_JOB_SERVICE",
+              "read_permission": null,
+              "write_permission": null
+            },
+            {
+              "authorities": null,
+              "enabled": true,
+              "exported": true,
+              "exported_attribute": true,
+              "intent_filters": [
+                {
+                  "actions": [
+                    "androidx.work.diagnostics.REQUEST_DIAGNOSTICS"
+                  ],
+                  "categories": [],
+                  "data": []
+                }
+              ],
+              "kind": "receiver",
+              "name": "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+              "permission": "android.permission.DUMP",
+              "read_permission": null,
+              "write_permission": null
+            },
+            {
+              "authorities": null,
+              "enabled": true,
+              "exported": true,
+              "exported_attribute": true,
+              "intent_filters": [
+                {
+                  "actions": [
+                    "androidx.profileinstaller.action.INSTALL_PROFILE"
+                  ],
+                  "categories": [],
+                  "data": []
+                },
+                {
+                  "actions": [
+                    "androidx.profileinstaller.action.SKIP_FILE"
+                  ],
+                  "categories": [],
+                  "data": []
+                },
+                {
+                  "actions": [
+                    "androidx.profileinstaller.action.SAVE_PROFILE"
+                  ],
+                  "categories": [],
+                  "data": []
+                },
+                {
+                  "actions": [
+                    "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+                  ],
+                  "categories": [],
+                  "data": []
+                }
+              ],
+              "kind": "receiver",
+              "name": "androidx.profileinstaller.ProfileInstallReceiver",
+              "permission": "android.permission.DUMP",
+              "read_permission": null,
+              "write_permission": null
+            }
+          ],
+          "uses_permissions": [
+            "android.permission.INTERNET",
+            "android.permission.CAMERA",
+            "android.permission.WRITE_EXTERNAL_STORAGE",
+            "android.permission.READ_EXTERNAL_STORAGE",
+            "android.permission.ACCESS_NETWORK_STATE",
+            "android.permission.USE_BIOMETRIC",
+            "android.permission.USE_FINGERPRINT",
+            "com.google.android.gms.permission.AD_ID",
+            "android.permission.ACCESS_ADSERVICES_AD_ID",
+            "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
+            "android.permission.ACCESS_ADSERVICES_TOPICS",
+            "android.permission.WAKE_LOCK",
+            "android.permission.FOREGROUND_SERVICE",
+            "iq.mustamsakati.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            "com.android.vending.CHECK_LICENSE"
+          ],
+          "signature_verification": [
+            {
+              "algorithm": "RSASSA-PKCS1-v1_5 with SHA2-512",
+              "certificate_sha256": "1fc7dd81ef08e4448d6660463c7ca9a6b8fe0acf339df200bb4206111d984ce1",
+              "digest_matches": true,
+              "max_sdk": null,
+              "min_sdk": null,
+              "notes": [
+                "the APK signer has incomplete required fields"
+              ],
+              "public_key_matches_certificate": true,
+              "scheme": "v2",
+              "signature_valid": {
+                "status": "valid"
+              },
+              "verified": false
+            },
+            {
+              "algorithm": "RSASSA-PKCS1-v1_5 with SHA2-512",
+              "certificate_sha256": "1fc7dd81ef08e4448d6660463c7ca9a6b8fe0acf339df200bb4206111d984ce1",
+              "digest_matches": true,
+              "max_sdk": 2147483647,
+              "min_sdk": 24,
+              "notes": [],
+              "public_key_matches_certificate": true,
+              "scheme": "v3",
+              "signature_valid": {
+                "status": "valid"
+              },
+              "verified": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "ev_94bd9bc9ccdbaa0e04d598b0903ac0e885c75e71677302dd97a371e57be0c1b8",
+        "operation": "android_dart_snapshot_show",
+        "subject": {
+          "kind": "apk",
+          "name": "split_config.arm64_v8a.apk",
+          "sha256": "07497f78aadc0aadead9fe15140a0cb05869f057b08c63a9d2f071fb5e5d24bb"
+        },
+        "coverage": {
+          "examined": 0,
+          "status": "complete",
+          "total": 0
+        },
+        "limitations": [
+          {
+            "code": "string_pool_byte_scan",
+            "message": "URIs and tokens come from a byte scan of the isolate snapshot, not from decoding its object pool; classes, functions and their code are not recovered."
+          },
+          {
+            "code": "no_version_table",
+            "message": "The snapshot hash is not mapped to an SDK version; dart_versions lists only what the binaries state."
+          },
+          {
+            "code": "header_layout",
+            "message": "Snapshot kinds use the Dart 2.14+ numbering; complete requires FullAOT (kind 3) for both data snapshots."
+          },
+          {
+            "code": "parse_warning",
+            "message": "no isolate snapshot data to scan for strings"
+          }
+        ],
+        "result": {
+          "abi": "arm64-v8a",
+          "complete": false,
+          "dart_versions": [],
+          "elf": {
+            "architecture": "arm64",
+            "bits": 64,
+            "build_id": "2535f570b52d104eef4817f17618e17f",
+            "dart_symbols": [],
+            "dynamic_symbol_count": 4,
+            "has_section_headers": true,
+            "machine": 183,
+            "symbol_count_source": "section-size",
+            "symbol_source": "section-headers",
+            "warnings": []
+          },
+          "feature_list": [],
+          "features": null,
+          "library": "lib/arm64-v8a/libapp.so",
+          "scanned_bytes": 0,
+          "snapshot_hash": null,
+          "snapshots": [
+            {
+              "header": null,
+              "present": false,
+              "role": "vm-data",
+              "symbol": "_kDartVmSnapshotData",
+              "symbol_info": null
+            },
+            {
+              "header": null,
+              "present": false,
+              "role": "vm-instructions",
+              "symbol": "_kDartVmSnapshotInstructions",
+              "symbol_info": null
+            },
+            {
+              "header": null,
+              "present": false,
+              "role": "isolate-data",
+              "symbol": "_kDartIsolateSnapshotData",
+              "symbol_info": null
+            },
+            {
+              "header": null,
+              "present": false,
+              "role": "isolate-instructions",
+              "symbol": "_kDartIsolateSnapshotInstructions",
+              "symbol_info": null
+            }
+          ],
+          "tokens": [],
+          "tokens_total": 0,
+          "tokens_truncated": false,
+          "uris": [],
+          "uris_truncated": false
+        }
+      },
+      {
+        "id": "ev_11621e0176a2cf58a301519b5d56b475fb75f27eacec2a8d8fc4436cee5ff38d",
+        "operation": "native_strings_find",
+        "subject": {
+          "kind": "elf",
+          "name": "libapp.so",
+          "sha256": "14c50429e33c04a728edd173f24f57d8267ebc48759365966c96c1b826bb5080"
+        },
+        "coverage": {
+          "examined": 33,
+          "status": "complete",
+          "total": 33
+        },
+        "limitations": [
+          {
+            "code": "data_sections_only",
+            "message": "only strings stored in the file are searched (absence is not proof)"
+          }
+        ],
+        "result": {
+          "matches": [
+            {
+              "address": "0x396fa",
+              "references": [],
+              "section": ".rodata",
+              "text": "Photograph the card; the app crops, straightens and lays it out on A4 at its real size."
+            },
+            {
+              "address": "0x3ed5b",
+              "references": [],
+              "section": ".rodata",
+              "text": "vision#startTextRecognizer"
+            },
+            {
+              "address": "0x469e7",
+              "references": [],
+              "section": ".rodata",
+              "text": "TextRecognizer."
+            },
+            {
+              "address": "0x48c9f",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/services/image_storage_service.dart"
+            },
+            {
+              "address": "0x4b084",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/screens/document_capture.dart"
+            },
+            {
+              "address": "0x4c77d",
+              "references": [],
+              "section": ".rodata",
+              "text": "_RenderMagnification@321282460"
+            },
+            {
+              "address": "0x4cf56",
+              "references": [],
+              "section": ".rodata",
+              "text": "bestQuad"
+            },
+            {
+              "address": "0x54e33",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/screens/saved_documents_screen.dart"
+            },
+            {
+              "address": "0x5759b",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/services/pdf_password.dart"
+            },
+            {
+              "address": "0x6f948",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/services/backup_crypto.dart"
+            },
+            {
+              "address": "0x7558c",
+              "references": [],
+              "section": ".rodata",
+              "text": "smoothQuadToAbs"
+            },
+            {
+              "address": "0x77216",
+              "references": [],
+              "section": ".rodata",
+              "text": "TextRecognizer"
+            },
+            {
+              "address": "0x7c68e",
+              "references": [],
+              "section": ".rodata",
+              "text": "FaceDetectorOptions"
+            },
+            {
+              "address": "0x7e6ae",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/screens/card_camera_screen.dart"
+            },
+            {
+              "address": "0x7f286",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/screens/security_screen.dart"
+            },
+            {
+              "address": "0x816bf",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/screens/pdf_preview_screen.dart"
+            },
+            {
+              "address": "0x87cd6",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/services/pdf_layout.dart"
+            },
+            {
+              "address": "0x8aa1b",
+              "references": [],
+              "section": ".rodata",
+              "text": "vision#startFaceDetector"
+            },
+            {
+              "address": "0x8b174",
+              "references": [],
+              "section": ".rodata",
+              "text": "vision#closeFaceDetector"
+            },
+            {
+              "address": "0x90938",
+              "references": [],
+              "section": ".rodata",
+              "text": "FaceDetectorMode."
+            },
+            {
+              "address": "0xa1955",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/screens/signature_pad_screen.dart"
+            },
+            {
+              "address": "0xa37c2",
+              "references": [],
+              "section": ".rodata",
+              "text": "FaceDetectorMode"
+            },
+            {
+              "address": "0xa5350",
+              "references": [],
+              "section": ".rodata",
+              "text": "_RenderMagnification@321282460."
+            },
+            {
+              "address": "0xade4b",
+              "references": [],
+              "section": ".rodata",
+              "text": "smoothQuadToRel"
+            },
+            {
+              "address": "0xb5c92",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/screens/overlay_placement_screen.dart"
+            },
+            {
+              "address": "0xb5f6f",
+              "references": [],
+              "section": ".rodata",
+              "text": "FaceDetector"
+            },
+            {
+              "address": "0xb7e43",
+              "references": [],
+              "section": ".rodata",
+              "text": "vision#closeTextRecognizer"
+            },
+            {
+              "address": "0xb9d35",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/services/app_lock_service.dart"
+            },
+            {
+              "address": "0xc10ad",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/screens/card_editor_screen.dart"
+            },
+            {
+              "address": "0xc425b",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/services/document_guard.dart"
+            },
+            {
+              "address": "0xc9915",
+              "references": [],
+              "section": ".rodata",
+              "text": "FaceDetector."
+            },
+            {
+              "address": "0xd04ca",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/services/backup_service.dart"
+            },
+            {
+              "address": "0xd7101",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/services/pdf_service.dart"
+            }
+          ],
+          "total": 33
+        }
+      },
+      {
+        "id": "ev_8bee620e263b73a4c97b70252b317cfa8accdbf7b2f2f0314963396fb8d2bde8",
+        "operation": "android_flutter_identify",
+        "subject": {
+          "kind": "apk",
+          "name": "split_config.arm64_v8a.apk",
+          "sha256": "07497f78aadc0aadead9fe15140a0cb05869f057b08c63a9d2f071fb5e5d24bb"
+        },
+        "coverage": {
+          "examined": 2,
+          "status": "complete",
+          "total": 2
+        },
+        "limitations": [
+          {
+            "code": "no_version_table",
+            "message": "Dart and Flutter versions are reported only when a binary states them; snapshot hashes are not mapped to SDK versions."
+          },
+          {
+            "code": "absence_not_proof",
+            "message": "Not finding a library or string here does not prove the app lacks it (it may be downloaded, split or obfuscated)."
+          }
+        ],
+        "result": {
+          "abis": [
+            {
+              "abi": "arm64-v8a",
+              "libapp": {
+                "build_id": "2535f570b52d104eef4817f17618e17f",
+                "path": "lib/arm64-v8a/libapp.so",
+                "sha256": "14c50429e33c04a728edd173f24f57d8267ebc48759365966c96c1b826bb5080",
+                "size": 9569160,
+                "snapshot_hashes": [
+                  "0451907c2eaa8467e848c0067bfe8ed4"
+                ],
+                "snapshot_occurrences": 1
+              },
+              "libflutter": {
+                "build_id": "a379262188fde30cd427b404020a4621e931233d",
+                "dart_versions": [],
+                "path": "lib/arm64-v8a/libflutter.so",
+                "sha256": "1617e3b3bf10f4569c30db20b37fccfcc0b9a179b827543c01e5f18e91966b6c",
+                "size": 11747864,
+                "toolchains": [
+                  "Android (13624864, +pgo, +bolt, +lto, +mlgo, based on r530567e) clang version 19.0.1 (https://android.googlesource.com/toolchain/llvm-project 97a699bf4812a18fb657c2779f5296a4ab2694d2)"
+                ]
+              }
+            }
+          ],
+          "candidates_truncated": false,
+          "dart_versions": [],
+          "flutter_detected": true,
+          "preferred_abi": "arm64-v8a",
+          "skipped": [],
+          "snapshot_hash": "0451907c2eaa8467e848c0067bfe8ed4",
+          "snapshot_hash_candidates": [
+            "0451907c2eaa8467e848c0067bfe8ed4"
+          ],
+          "toolchains": [
+            "Android (13624864, +pgo, +bolt, +lto, +mlgo, based on r530567e) clang version 19.0.1 (https://android.googlesource.com/toolchain/llvm-project 97a699bf4812a18fb657c2779f5296a4ab2694d2)"
+          ]
+        }
+      },
+      {
+        "id": "ev_27084f765aac04e2b231ab50f3db2c457543b9a73d387e34135763affe805d73",
+        "operation": "android_app_graph_build",
+        "subject": {
+          "kind": "apk",
+          "name": "split_config.arm64_v8a.apk",
+          "sha256": "07497f78aadc0aadead9fe15140a0cb05869f057b08c63a9d2f071fb5e5d24bb"
+        },
+        "coverage": {
+          "status": "unknown"
+        },
+        "limitations": [
+          {
+            "code": "projection",
+            "message": "AndroidManifest.xml is binary XML; components, permissions and the package name are not decoded by this projection."
+          }
+        ],
+        "result": {
+          "code": [],
+          "graph": {
+            "edges": [
+              {
+                "from": "app:split_config.arm64_v8a.apk",
+                "kind": "contains",
+                "to": "manifest:AndroidManifest.xml"
+              },
+              {
+                "from": "app:split_config.arm64_v8a.apk",
+                "kind": "contains",
+                "to": "abi:arm64-v8a"
+              }
+            ],
+            "nodes": [
+              {
+                "id": "app:split_config.arm64_v8a.apk",
+                "kind": "application",
+                "label": "split_config.arm64_v8a.apk"
+              },
+              {
+                "id": "manifest:AndroidManifest.xml",
+                "kind": "manifest",
+                "label": "AndroidManifest.xml"
+              },
+              {
+                "id": "abi:arm64-v8a",
+                "kind": "native-abi",
+                "label": "arm64-v8a (8 libraries)"
+              }
+            ]
+          },
+          "limitations": [
+            "AndroidManifest.xml is binary XML; components, permissions and the package name are not decoded by this projection."
+          ],
+          "manifests": [
+            "AndroidManifest.xml"
+          ],
+          "native_libraries": {
+            "arm64-v8a": [
+              "libapp.so",
+              "libdartjni.so",
+              "libdatastore_shared_counter.so",
+              "libface_detector_v2_jni.so",
+              "libflutter.so",
+              "libimage_processing_util_jni.so",
+              "libmlkit_google_ocr_pipeline.so",
+              "libsurface_util_jni.so"
+            ]
+          },
+          "next_steps": [],
+          "platform": "android",
+          "recognised": true,
+          "resources": {
+            "arsc": false,
+            "asset_files": 0,
+            "res_files": 0
+          },
+          "runtimes": [
+            {
+              "confidence": "inferred",
+              "evidence": [
+                "lib/arm64-v8a/libflutter.so"
+              ],
+              "runtime": "flutter"
+            }
+          ],
+          "signing": [],
+          "split_apks": []
+        }
+      },
+      {
+        "id": "ev_fbd1be6edc4bb9a65fe51e21a7977b5ca2a5025725db65542750e88a88765313",
+        "operation": "native_strings_find",
+        "subject": {
+          "kind": "elf",
+          "name": "libapp.so",
+          "sha256": "14c50429e33c04a728edd173f24f57d8267ebc48759365966c96c1b826bb5080"
+        },
+        "coverage": {
+          "examined": 15,
+          "status": "complete",
+          "total": 15
+        },
+        "limitations": [
+          {
+            "code": "data_sections_only",
+            "message": "only strings stored in the file are searched (absence is not proof)"
+          }
+        ],
+        "result": {
+          "matches": [
+            {
+              "address": "0x6f20f",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/services/card_image_processor.dart"
+            },
+            {
+              "address": "0x711d7",
+              "references": [],
+              "section": ".rodata",
+              "text": "findDocumentQuad"
+            },
+            {
+              "address": "0x7558c",
+              "references": [],
+              "section": ".rodata",
+              "text": "smoothQuadToAbs"
+            },
+            {
+              "address": "0x7ccf1",
+              "references": [],
+              "section": ".rodata",
+              "text": "Edges not found automatically. Drag the four corners to the document edges."
+            },
+            {
+              "address": "0x7d157",
+              "references": [],
+              "section": ".rodata",
+              "text": "Document edges found automatically. Drag the corners to fine-tune if needed."
+            },
+            {
+              "address": "0x9b3cc",
+              "references": [],
+              "section": ".rodata",
+              "text": "Cropped to passport photo size. You can rotate the image before saving."
+            },
+            {
+              "address": "0x9f97c",
+              "references": [],
+              "section": ".rodata",
+              "text": "quadToRel"
+            },
+            {
+              "address": "0xa4a52",
+              "references": [],
+              "section": ".rodata",
+              "text": "_buildCornerStep@1032317691"
+            },
+            {
+              "address": "0xa617c",
+              "references": [],
+              "section": ".rodata",
+              "text": "_homography@1030283420"
+            },
+            {
+              "address": "0xabb51",
+              "references": [],
+              "section": ".rodata",
+              "text": "_fromQuad@1030283420"
+            },
+            {
+              "address": "0xade4b",
+              "references": [],
+              "section": ".rodata",
+              "text": "smoothQuadToRel"
+            },
+            {
+              "address": "0xba42e",
+              "references": [],
+              "section": ".rodata",
+              "text": "quadToAbs"
+            },
+            {
+              "address": "0xca8f6",
+              "references": [],
+              "section": ".rodata",
+              "text": "package:muamalati/services/document_detector.dart"
+            },
+            {
+              "address": "0xca96c",
+              "references": [],
+              "section": ".rodata",
+              "text": "_Magnifier@321282460\n"
+            },
+            {
+              "address": "0xca982",
+              "references": [],
+              "section": ".rodata",
+              "text": "Cropped to passport photo size. Drag the corners to adjust if needed."
+            }
+          ],
+          "total": 15
+        }
+      },
+      {
+        "id": "ev_6be640d937831c7e22cbcdb00c67065abbc4f624571a829e4bdae925b93d0b62",
+        "operation": "core_archive_show",
+        "subject": {
+          "kind": "zip",
+          "name": "app1.zip",
+          "sha256": "0bcfaf230b7e4cf2da5f57d050bbb65a857ed394fd16342c48ff402bf4288bb1"
+        },
+        "coverage": {
+          "examined": 406,
+          "status": "complete",
+          "total": 406
+        },
+        "limitations": [
+          {
+            "code": "no_disk_images",
+            "message": "Disk images (DMG), installers (PKG/MSI) and compressed tarballs are listed as single files, not opened."
+          }
+        ],
+        "result": {
+          "by_kind": {
+            "android-binary-xml": 160,
+            "apk": 4,
+            "binary": 63,
+            "dex": 1,
+            "elf": 8,
+            "gzip": 1,
+            "java-class": 1,
+            "json": 4,
+            "png": 40,
+            "text": 124
+          },
+          "contradictions": [],
+          "entries_total": 406,
+          "files": 406,
+          "hashed_bytes": 113992773,
+          "truncated": false,
+          "unopened_nested": 0
+        }
+      },
+      {
+        "id": "ev_8bf692096767c7119f338f90b220d76359dd14adbf3913300f9b8da4df7ee180",
+        "operation": "android_package_show",
+        "subject": {
+          "kind": "apk",
+          "name": "split_config.ar.apk",
+          "sha256": "02ec738e28ea833d3ebcd87d06adbe6314067cd305792adc77a73c1f7a367d2e"
+        },
+        "coverage": {
+          "status": "complete"
+        },
+        "limitations": [
+          {
+            "code": "verification_scope",
+            "message": "Signatures ARE verified cryptographically here (v2/v3 signature over the signed data plus a recomputed APK content digest; v1 PKCS#7 over the .SF plus MANIFEST.MF per-file digests). NOT checked: certificate revocation, v3 key-rotation lineage/proof-of-rotation, rollback protection, source-stamp, and whether the signing certificate is one you trust (the certificate SHA-256 fingerprint is reported so you can compare it yourself)."
+          }
+        ],
+        "result": {
+          "package": "iq.mustamsakati.app",
+          "version_name": null,
+          "version_code": "6",
+          "min_sdk": "32",
+          "target_sdk": null,
+          "dex": [],
+          "native_libraries": {},
+          "component_count": 0,
+          "exported_components": [],
+          "uses_permissions": [],
+          "signature_verification": [
+            {
+              "algorithm": "RSASSA-PKCS1-v1_5 with SHA2-512",
+              "certificate_sha256": "1fc7dd81ef08e4448d6660463c7ca9a6b8fe0acf339df200bb4206111d984ce1",
+              "digest_matches": true,
+              "max_sdk": null,
+              "min_sdk": null,
+              "notes": [
+                "the APK signer has incomplete required fields"
+              ],
+              "public_key_matches_certificate": true,
+              "scheme": "v2",
+              "signature_valid": {
+                "status": "valid"
+              },
+              "verified": false
+            },
+            {
+              "algorithm": "RSASSA-PKCS1-v1_5 with SHA2-512",
+              "certificate_sha256": "1fc7dd81ef08e4448d6660463c7ca9a6b8fe0acf339df200bb4206111d984ce1",
+              "digest_matches": true,
+              "max_sdk": 2147483647,
+              "min_sdk": 24,
+              "notes": [],
+              "public_key_matches_certificate": true,
+              "scheme": "v3",
+              "signature_valid": {
+                "status": "valid"
+              },
+              "verified": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "ev_b9f28d4228ed3ee343d45bb23963e803ba7b61f7b4396a86c3f3585465e03b36",
+        "operation": "android_package_show",
+        "subject": {
+          "kind": "apk",
+          "name": "split_config.arm64_v8a.apk",
+          "sha256": "07497f78aadc0aadead9fe15140a0cb05869f057b08c63a9d2f071fb5e5d24bb"
+        },
+        "coverage": {
+          "status": "complete"
+        },
+        "limitations": [
+          {
+            "code": "verification_scope",
+            "message": "Signatures ARE verified cryptographically here (v2/v3 signature over the signed data plus a recomputed APK content digest; v1 PKCS#7 over the .SF plus MANIFEST.MF per-file digests). NOT checked: certificate revocation, v3 key-rotation lineage/proof-of-rotation, rollback protection, source-stamp, and whether the signing certificate is one you trust (the certificate SHA-256 fingerprint is reported so you can compare it yourself)."
+          }
+        ],
+        "result": {
+          "package": "iq.mustamsakati.app",
+          "version_name": null,
+          "version_code": "6",
+          "min_sdk": "32",
+          "target_sdk": null,
+          "dex": [],
+          "native_libraries": {
+            "arm64-v8a": [
+              {
+                "bytes": 9569160,
+                "compression": "stored",
+                "name": "libapp.so"
+              },
+              {
+                "bytes": 131400,
+                "compression": "stored",
+                "name": "libdartjni.so"
+              },
+              {
+                "bytes": 7112,
+                "compression": "stored",
+                "name": "libdatastore_shared_counter.so"
+              },
+              {
+                "bytes": 8520960,
+                "compression": "stored",
+                "name": "libface_detector_v2_jni.so"
+              },
+              {
+                "bytes": 11747864,
+                "compression": "stored",
+                "name": "libflutter.so"
+              },
+              {
+                "bytes": 32528,
+                "compression": "stored",
+                "name": "libimage_processing_util_jni.so"
+              },
+              {
+                "bytes": 11064544,
+                "compression": "stored",
+                "name": "libmlkit_google_ocr_pipeline.so"
+              },
+              {
+                "bytes": 4896,
+                "compression": "stored",
+                "name": "libsurface_util_jni.so"
+              }
+            ]
+          },
+          "component_count": 0,
+          "exported_components": [],
+          "uses_permissions": [],
+          "signature_verification": [
+            {
+              "algorithm": "RSASSA-PKCS1-v1_5 with SHA2-512",
+              "certificate_sha256": "1fc7dd81ef08e4448d6660463c7ca9a6b8fe0acf339df200bb4206111d984ce1",
+              "digest_matches": true,
+              "max_sdk": null,
+              "min_sdk": null,
+              "notes": [
+                "the APK signer has incomplete required fields"
+              ],
+              "public_key_matches_certificate": true,
+              "scheme": "v2",
+              "signature_valid": {
+                "status": "valid"
+              },
+              "verified": false
+            },
+            {
+              "algorithm": "RSASSA-PKCS1-v1_5 with SHA2-512",
+              "certificate_sha256": "1fc7dd81ef08e4448d6660463c7ca9a6b8fe0acf339df200bb4206111d984ce1",
+              "digest_matches": true,
+              "max_sdk": 2147483647,
+              "min_sdk": 24,
+              "notes": [],
+              "public_key_matches_certificate": true,
+              "scheme": "v3",
+              "signature_valid": {
+                "status": "valid"
+              },
+              "verified": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "ev_f941d2007446786b4c3300794df4d98a8d746dfa87a61659226e62b7efd7eb83",
+        "operation": "android_package_show",
+        "subject": {
+          "kind": "apk",
+          "name": "split_config.xhdpi.apk",
+          "sha256": "a2ead05d5547a93288d104beee51463cbd481c0406b9791f4e61b6d76d680d44"
+        },
+        "coverage": {
+          "status": "complete"
+        },
+        "limitations": [
+          {
+            "code": "verification_scope",
+            "message": "Signatures ARE verified cryptographically here (v2/v3 signature over the signed data plus a recomputed APK content digest; v1 PKCS#7 over the .SF plus MANIFEST.MF per-file digests). NOT checked: certificate revocation, v3 key-rotation lineage/proof-of-rotation, rollback protection, source-stamp, and whether the signing certificate is one you trust (the certificate SHA-256 fingerprint is reported so you can compare it yourself)."
+          }
+        ],
+        "result": {
+          "package": "iq.mustamsakati.app",
+          "version_name": null,
+          "version_code": "6",
+          "min_sdk": "32",
+          "target_sdk": null,
+          "dex": [],
+          "native_libraries": {},
+          "component_count": 0,
+          "exported_components": [],
+          "uses_permissions": [],
+          "signature_verification": [
+            {
+              "algorithm": "RSASSA-PKCS1-v1_5 with SHA2-512",
+              "certificate_sha256": "1fc7dd81ef08e4448d6660463c7ca9a6b8fe0acf339df200bb4206111d984ce1",
+              "digest_matches": true,
+              "max_sdk": null,
+              "min_sdk": null,
+              "notes": [
+                "the APK signer has incomplete required fields"
+              ],
+              "public_key_matches_certificate": true,
+              "scheme": "v2",
+              "signature_valid": {
+                "status": "valid"
+              },
+              "verified": false
+            },
+            {
+              "algorithm": "RSASSA-PKCS1-v1_5 with SHA2-512",
+              "certificate_sha256": "1fc7dd81ef08e4448d6660463c7ca9a6b8fe0acf339df200bb4206111d984ce1",
+              "digest_matches": true,
+              "max_sdk": 2147483647,
+              "min_sdk": 24,
+              "notes": [],
+              "public_key_matches_certificate": true,
+              "scheme": "v3",
+              "signature_valid": {
+                "status": "valid"
+              },
+              "verified": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "android_apksig": {
+    "version": "8.13.2",
+    "verification_output": [
+      "base.apk verified=true v2=false v3=true warnings=0 errors=0",
+      "  signer-sha256=1fc7dd81ef08e4448d6660463c7ca9a6b8fe0acf339df200bb4206111d984ce1",
+      "split_config.ar.apk verified=true v2=false v3=true warnings=0 errors=0",
+      "  signer-sha256=1fc7dd81ef08e4448d6660463c7ca9a6b8fe0acf339df200bb4206111d984ce1",
+      "split_config.arm64_v8a.apk verified=true v2=false v3=true warnings=0 errors=0",
+      "  signer-sha256=1fc7dd81ef08e4448d6660463c7ca9a6b8fe0acf339df200bb4206111d984ce1",
+      "split_config.xhdpi.apk verified=true v2=false v3=true warnings=0 errors=0",
+      "  signer-sha256=1fc7dd81ef08e4448d6660463c7ca9a6b8fe0acf339df200bb4206111d984ce1"
+    ]
+  }
+}
