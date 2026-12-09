@@ -1,0 +1,54 @@
+name: Mustamsakati Android
+
+on:
+  push:
+    branches: [mustamsakati-figma]
+    paths:
+      - 'mustamsakati/android/**'
+      - '.github/workflows/mustamsakati-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Check scanner and build APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: mustamsakati/android
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK 36 and PDF test tools
+        run: |
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" "platforms;android-36" "build-tools;36.0.0"
+          if ! command -v pdfimages >/dev/null || ! command -v rg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y poppler-utils ripgrep
+          fi
+      - name: Check crop, backup and PDF regressions
+        run: ./scripts/check-scanner.sh
+      - name: Assemble and verify CI debug APK
+        run: |
+          mkdir -p dist
+          ./scripts/build-apk.sh "$PWD/dist/mustamsakati-ci-debug.apk"
+          cd dist
+          sha256sum mustamsakati-ci-debug.apk > sha256.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mustamsakati-ci-debug
+          path: |
+            mustamsakati/android/dist/mustamsakati-ci-debug.apk
+            mustamsakati/android/dist/sha256.txt
+          if-no-files-found: error
