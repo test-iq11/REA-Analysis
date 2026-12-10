@@ -25,6 +25,7 @@ final class PdfExport {
     private static final double CARD_CORNER_MM = 3.18;
     private static final double CIRCLE_BEZIER = 0.5522847498;
     private static final double POINTS_PER_MM = 72 / 25.4;
+    static final double INK_WIDTH_MM = 1.15 / POINTS_PER_MM;
 
     record Card(List<Image> faces, CardSize size) {
         Card {
@@ -36,7 +37,9 @@ final class PdfExport {
                      double cornerRadius) {}
     record Sheet(double width, double height, List<Placement> placements) {}
     record Mark(int page, double x, double y, List<List<Geometry.Point>> ink, Image photo) {}
+    record MarkArea(double x, double y, double width, double height) {}
     record DocumentImages(DocumentType type, CardSize size, List<Image> images) {}
+    record PageInfo(int count, boolean landscape) {}
 
     private PdfExport() {}
 
@@ -48,12 +51,14 @@ final class PdfExport {
         create(documents, layout, destination, marks, null);
     }
 
-    static void create(List<ArchiveStore.Document> documents, Layout layout, File destination,
-                       List<Mark> marks, char[] password) throws IOException {
+    static PageInfo create(List<ArchiveStore.Document> documents, Layout layout, File destination,
+                           List<Mark> marks, char[] password) throws IOException {
         List<Sheet> sheets = plan(documents, layout);
         try (OutputStream stream = new BufferedOutputStream(new FileOutputStream(destination))) {
             writeSheets(sheets, marks, stream, password);
         }
+        Sheet first = sheets.get(0);
+        return new PageInfo(sheets.size(), first.width > first.height);
     }
 
     static List<Sheet> plan(List<ArchiveStore.Document> documents, Layout layout) throws IOException {
@@ -71,7 +76,7 @@ final class PdfExport {
         List<Sheet> pages = new ArrayList<>();
         for (DocumentImages document : documents) {
             DocumentType type = document.type();
-            boolean asCard = layout == Layout.CARD || layout == Layout.MIXED && type.card();
+            boolean asCard = !type.fullPage() && (layout == Layout.CARD || layout == Layout.MIXED && type.card());
             List<Image> images = document.images();
             if (asCard) {
                 int faces = type.twoSides() || layout == Layout.CARD ? 2 : 1;
@@ -81,7 +86,7 @@ final class PdfExport {
             } else {
                 pages.addAll(packCards(cards));
                 cards.clear();
-                for (Image image : images) pages.add(documentPage(image));
+                for (Image image : images) pages.add(documentPage(image, type.fullPage()));
             }
         }
         pages.addAll(packCards(cards));
@@ -99,12 +104,19 @@ final class PdfExport {
     }
 
     static Sheet documentPage(Image image) {
-        double scale = Math.min((A4_WIDTH_MM - 2 * MARGIN_MM) / image.width,
-                (A4_HEIGHT_MM - 2 * MARGIN_MM) / image.height);
+        return documentPage(image, false);
+    }
+
+    private static Sheet documentPage(Image image, boolean fullPage) {
+        boolean landscape = fullPage && image.width > image.height;
+        double pageWidth = landscape ? A4_HEIGHT_MM : A4_WIDTH_MM;
+        double pageHeight = landscape ? A4_WIDTH_MM : A4_HEIGHT_MM;
+        double margin = fullPage ? 0 : MARGIN_MM;
+        double scale = Math.min((pageWidth - 2 * margin) / image.width, (pageHeight - 2 * margin) / image.height);
         double width = image.width * scale;
         double height = image.height * scale;
-        return new Sheet(A4_WIDTH_MM, A4_HEIGHT_MM, List.of(new Placement(image,
-                (A4_WIDTH_MM - width) / 2, (A4_HEIGHT_MM - height) / 2, width, height, false, 0)));
+        return new Sheet(pageWidth, pageHeight, List.of(new Placement(image,
+                (pageWidth - width) / 2, (pageHeight - height) / 2, width, height, false, 0)));
     }
 
     static List<Sheet> packCards(List<Card> cards) {
@@ -184,14 +196,7 @@ final class PdfExport {
         for (int page = 0; page < original.size(); page++) {
             Sheet source = original.get(page);
             List<Placement> positions = new ArrayList<>(source.placements);
-            for (Mark mark : marks) if (mark.page == page && mark.photo != null) {
-                Image image = mark.photo;
-                double scale = Math.min(35.0 / image.width, 45.0 / image.height);
-                double w = image.width * scale, h = image.height * scale;
-                double x = onPage(mark.x * source.width, w, source.width);
-                double y = onPage((1 - mark.y) * source.height, h, source.height);
-                positions.add(new Placement(image, x, y, w, h, false, 0));
-            }
+            for (Mark mark : marks) if (mark.page == page && mark.photo != null) positions.add(photoPlacement(source, mark));
             sheetList.add(new Sheet(source.width, source.height, positions));
         }
         List<Image> images = new ArrayList<>();
@@ -266,18 +271,34 @@ final class PdfExport {
     }
 
     private static void drawInk(StringBuilder canvas, Sheet page, Mark mark) {
-        double x = onPage(mark.x * page.width, 48, page.width);
-        double y = onPage((1 - mark.y) * page.height, 22, page.height);
+        MarkArea area = inkArea(page, mark);
         canvas.append("q 0.08 0.13 0.18 RG 1.15 w 1 J 1 j\n");
         for (List<Geometry.Point> stroke : mark.ink) {
             for (int i = 0; i < stroke.size(); i++) {
                 Geometry.Point p = stroke.get(i);
-                canvas.append(points(x + 48 * p.x())).append(' ').append(points(y + 22 * (1 - p.y())))
+                canvas.append(points(area.x + area.width * p.x())).append(' ')
+                        .append(points(area.y + area.height * (1 - p.y())))
                         .append(i == 0 ? " m\n" : " l\n");
             }
             if (!stroke.isEmpty()) canvas.append("S\n");
         }
         canvas.append("Q\n");
+    }
+
+    static MarkArea inkArea(Sheet sheet, Mark mark) {
+        return markArea(sheet, mark, 48, 22);
+    }
+
+    static Placement photoPlacement(Sheet sheet, Mark mark) {
+        Image image = mark.photo;
+        double scale = Math.min(35.0 / image.width, 45.0 / image.height);
+        MarkArea area = markArea(sheet, mark, image.width * scale, image.height * scale);
+        return new Placement(image, area.x, area.y, area.width, area.height, false, 0);
+    }
+
+    private static MarkArea markArea(Sheet sheet, Mark mark, double width, double height) {
+        return new MarkArea(onPage(mark.x * sheet.width, width, sheet.width),
+                onPage((1 - mark.y) * sheet.height, height, sheet.height), width, height);
     }
 
     private static double onPage(double center, double extent, double page) {

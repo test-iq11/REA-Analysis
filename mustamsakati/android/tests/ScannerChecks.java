@@ -272,6 +272,30 @@ public final class ScannerChecks {
                 && ordered.get(1).placements().get(0).cornerRadius() == 0
                 && ordered.get(2).placements().get(0).cornerRadius() > 0,
                 "mixed print must preserve the order across card runs and full pages");
+        PdfExport.Image a4Portrait = new PdfExport.Image(jpeg, 420, 594);
+        PdfExport.Image a4Landscape = new PdfExport.Image(jpeg, 594, 420);
+        DocumentType family = DocumentType.forLabel("بطاقة فرد من العائلة");
+        require(family.twoSides() && family.card() && !DocumentType.OPTIONS.contains(family)
+                && java.util.Arrays.asList(DocumentType.labels(family.label())).contains(family.label()),
+                "archived family cards must retain their format after removal from new capture");
+        for (PdfExport.Layout layout : PdfExport.Layout.values()) {
+            List<PdfExport.Sheet> official = PdfExport.layoutDocuments(List.of(
+                    new PdfExport.DocumentImages(document, CardSize.STANDARD, List.of(a4Portrait, a4Landscape, image))),
+                    layout);
+            require(official.size() == 3, "each official image must get its own A4 page");
+            PdfExport.Sheet tall = official.get(0), wideOfficial = official.get(1);
+            PdfExport.Placement tallImage = tall.placements().get(0);
+            require(near(tall.width(), 210) && near(tall.height(), 297) && near(tallImage.x(), 0)
+                    && near(tallImage.y(), 0) && near(tallImage.width(), 210) && near(tallImage.height(), 297),
+                    "portrait A4 official image must fill the sheet exactly");
+            PdfExport.Placement wideImage = wideOfficial.placements().get(0);
+            require(near(wideOfficial.width(), 297) && near(wideOfficial.height(), 210)
+                    && near(wideImage.width(), 297) && near(wideImage.height(), 210)
+                    && near(wideImage.x(), 0) && near(wideImage.y(), 0), "landscape A4 official image must fill the sheet");
+            PdfExport.Placement fitted = official.get(2).placements().get(0);
+            require(near(fitted.width(), 297) && near(fitted.width() / fitted.height(), 856.0 / 540)
+                    && near(fitted.y(), (210 - fitted.height()) / 2), "different proportions must fit and stay centered");
+        }
         PdfExport.Card paired = new PdfExport.Card(List.of(image, image), CardSize.STANDARD);
         PdfExport.Card single = new PdfExport.Card(List.of(image), CardSize.STANDARD);
         List<PdfExport.Sheet> cards = PdfExport.packCards(List.of(paired, paired, paired, paired, paired));

@@ -39,12 +39,8 @@
 المظهر	Appearance
 عنّابي	Burgundy
 أخضر زيتي	Olive green
-إضافة فرد	Add person
 أفراد العائلة	Family members
-اسم الفرد	Person’s name
-إضافة فرد من العائلة	Add family member
 حفظ	Save
-أدخل اسم الفرد	Enter the person’s name
 إغلاق	Close
 التقاط صورة	Take a photo
 اختيار من المعرض	Choose from gallery
@@ -336,3 +332,7 @@ A4 • صورة واحدة في كل ورقة	A4 • one image per page
 تشغيل الفلاش	Turn on the torch
 إطفاء الفلاش	Turn off the torch
 تعذّر تشغيل الفلاش.	Could not turn on the torch.
+إغلاق القائمة	Close menu
+الرئيسية	Home
+تعذّر عرض المعاينة. تحقّق من صور المستمسكات المحددة.	Could not show the preview. Check the selected document images.
+تعذّر عرض ملف PDF المحفوظ.	Could not display the saved PDF.

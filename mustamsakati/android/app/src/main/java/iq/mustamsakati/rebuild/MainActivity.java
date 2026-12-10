@@ -33,6 +33,7 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -115,6 +116,8 @@ public final class MainActivity extends Activity {
     private ArchiveStore.Document current;
     private Screen screen;
     private LinearLayout root;
+    private FrameLayout screenHost;
+    private FrameLayout drawerOverlay;
     private LinearLayout results;
     private TextView cropStatus;
     private CropView cropView;
@@ -416,14 +419,11 @@ public final class MainActivity extends Activity {
     }
 
     private void showMenu() {
-        android.app.Dialog drawer = new android.app.Dialog(this);
-        android.view.Window window = drawer.getWindow();
-        window.requestFeature(android.view.Window.FEATURE_NO_TITLE);
-        window.setBackgroundDrawableResource(android.R.color.transparent);
-        window.setGravity((english ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP);
-        window.setDecorFitsSystemWindows(false);
-        window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-        window.setDimAmount(.72f);
+        if (drawerOverlay != null || screenHost == null) return;
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(0xB8000000);
+        overlay.setOnClickListener(view -> closeDrawer());
+        overlay.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout panel = vertical();
         panel.setLayoutDirection(layoutDirection());
         LinearLayout heading = vertical();
@@ -437,51 +437,73 @@ public final class MainActivity extends Activity {
         logo.setBackground(shape(PRIMARY, 17));
         brandRow.addView(logo, new LinearLayout.LayoutParams(dp(68), dp(68)));
         append(brandRow, new View(this), 0, 1);
-        brandRow.addView(iconButton(UiMark.CLOSE, "إغلاق", drawer::dismiss),
+        brandRow.addView(iconButton(UiMark.CLOSE, "إغلاق القائمة", this::closeDrawer),
                 new LinearLayout.LayoutParams(dp(44), dp(44)));
         append(heading, brandRow, 0);
         append(heading, text("مستمسكاتي", 28, INK, true), 12);
         append(heading, text("تصوير المستمسكات وتجهيزها للطباعة", 14, MUTED, false), 2);
         panel.addView(heading);
-        heading.setOnApplyWindowInsetsListener((view, insets) -> {
-            int top = insets.getInsets(WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()).top;
-            view.setPadding(dp(24), top + dp(16), dp(24), dp(16));
-            return insets;
-        });
         LinearLayout groups = vertical();
         groups.setPadding(dp(22), dp(8), dp(22), dp(16));
         append(panel, groups, 0);
         append(groups, drawerItem("المستندات المحفوظة", "الملفات التي طبعتها أو حفظتها أو شاركتها", UiMark.FOLDER,
-                saved.size(), () -> { drawer.dismiss(); showSaved(); }), 2);
+                saved.size(), this::showSaved), 2);
         append(groups, drawerItem("النسخ الاحتياطي", "تصدير واستعادة نسخة احتياطية", UiMark.LOCK,
-                0, () -> { drawer.dismiss(); showBackup(); }), 2);
+                0, this::showBackup), 2);
         append(groups, drawerItem("الحماية", "قفل البصمة وحماية الشاشة", UiMark.SHIELD,
-                0, () -> { drawer.dismiss(); showSecurity(); }), 2);
+                0, this::showSecurity), 2);
         View separator = new View(this);
         separator.setBackgroundColor(BORDER);
         LinearLayout.LayoutParams divider = new LinearLayout.LayoutParams(-1, dp(1));
         divider.setMargins(dp(2), dp(6), dp(2), dp(6));
         groups.addView(separator, divider);
         append(groups, drawerItem("اللغة", english ? "English" : "العربية", UiMark.LANGUAGE,
-                0, () -> { drawer.dismiss(); showLanguage(); }), 2);
+                0, this::showLanguage), 2);
         append(groups, drawerItem("المظهر", appearanceAccent().label + " · " + appearanceLabel(), UiMark.AUTO,
-                0, () -> { drawer.dismiss(); showAppearance(); }), 2);
+                0, this::showAppearance), 2);
         append(groups, drawerItem("نوع الخط", fontLabel(fontFamily) + " · " + AppTypography.size(this) + "%", UiMark.TYPE,
-                0, () -> { drawer.dismiss(); showFontSettings(); }), 2);
+                0, this::showFontSettings), 2);
         ScrollView content = new ScrollView(this);
         content.setFillViewport(true);
         content.setVerticalScrollBarEnabled(false);
+        content.setClickable(true);
+        content.setAccessibilityPaneTitle(uiText("القائمة"));
         GradientDrawable panelBackground = shape(PAPER, 0);
         float r = dp(27);
         panelBackground.setCornerRadii(english ? new float[]{0, 0, r, r, r, r, 0, 0}
                 : new float[]{r, r, 0, 0, 0, 0, r, r});
         content.setBackground(panelBackground);
         content.setClipToOutline(true);
-        content.addView(panel);
-        drawer.setContentView(content);
-        window.setLayout(Math.min(dp(344), (int) (getResources().getDisplayMetrics().widthPixels * .84f)),
-                WindowManager.LayoutParams.MATCH_PARENT);
-        drawer.show();
+        content.addView(panel, new ScrollView.LayoutParams(-1, -2));
+        int parentWidth = screenHost.getWidth();
+        int drawerWidth = Math.min(dp(344), Math.round(parentWidth * .84f));
+        overlay.addView(content, new FrameLayout.LayoutParams(drawerWidth, -1,
+                (english ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP));
+        overlay.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            int width = Math.min(dp(344), Math.round((right - left) * .84f));
+            if (content.getLayoutParams().width != width) {
+                FrameLayout.LayoutParams layout = (FrameLayout.LayoutParams) content.getLayoutParams();
+                layout.width = width;
+                content.setLayoutParams(layout);
+            }
+        });
+        overlay.setOnApplyWindowInsetsListener((view, insets) -> {
+            Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            heading.setPadding(dp(24), dp(16) + safe.top, dp(24), dp(16));
+            groups.setPadding(dp(22) + safe.left, dp(8), dp(22) + safe.right, dp(16) + safe.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        root.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        drawerOverlay = overlay;
+        screenHost.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
+        overlay.requestApplyInsets();
+    }
+
+    private void closeDrawer() {
+        if (drawerOverlay == null) return;
+        screenHost.removeView(drawerOverlay);
+        drawerOverlay = null;
+        root.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
     }
 
     private View drawerItem(String title, String subtitle, int mark, int count, Runnable action) {
@@ -506,7 +528,13 @@ public final class MainActivity extends Activity {
             badgeSize.setMarginStart(dp(7));
             item.addView(badge, badgeSize);
         }
-        item.setOnClickListener(view -> { if (!busy) action.run(); });
+        item.setScreenReaderFocusable(true);
+        item.setFocusable(true);
+        item.setOnClickListener(view -> {
+            if (busy) return;
+            closeDrawer();
+            action.run();
+        });
         return item;
     }
 
@@ -522,57 +550,23 @@ public final class MainActivity extends Activity {
         LinearLayout body = vertical();
         android.app.Dialog dialog = bottomSheet("إضافة مستمسك", "اختر نوع المستمسك", body);
         List<DocumentType> types = DocumentType.OPTIONS;
-        for (int i = 0; i < types.size() - 1; i += 3) {
+        for (int i = 0; i < types.size(); i += 3) {
             LinearLayout row = horizontal();
-            for (int j = i; j < Math.min(i + 3, types.size() - 1); j++) {
+            for (int j = i; j < Math.min(i + 3, types.size()); j++) {
                 DocumentType type = types.get(j);
                 append(row, pictureTile(type.label(), type.mark(), false, () -> {
                     dialog.dismiss();
-                    startCapture(type, "");
+                    startCapture(type);
                 }), j == i ? 0 : 8, 1);
             }
             append(body, row, 8);
         }
-        DocumentType family = types.get(types.size() - 1);
-        append(body, decoratedButton(family.label(), family.mark(), PALE, INK, () -> {
-            dialog.dismiss();
-            chooseMember(true);
-        }), 9);
         dialog.show();
     }
 
-    private void chooseMember(boolean forCapture) {
-        java.util.Set<String> people = new java.util.TreeSet<>(getPreferences(MODE_PRIVATE)
-                .getStringSet("family_members", java.util.Set.of()));
-        for (ArchiveStore.Document document : docs) if (!document.member().isEmpty()) people.add(document.member());
-        DocumentType family = DocumentType.OPTIONS.get(DocumentType.OPTIONS.size() - 1);
-        List<DialogOption> actions = new java.util.ArrayList<>();
-        for (String person : people) {
-            actions.add(new DialogOption(person, UiMark.NONE, () -> { if (forCapture) startCapture(family, person); }));
-        }
-        actions.add(option("إضافة فرد", UiMark.ADD, () -> {
-            LinearLayout fields = vertical();
-            EditText field = new EditText(this);
-            field.setHint(uiText("اسم الفرد"));
-            field.setSingleLine(true);
-            field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(60)});
-            styleDialogInput(field);
-            append(fields, field, 0);
-            showDialogForm("إضافة فرد من العائلة", null, fields, "حفظ", dialog -> {
-                String name = field.getText().toString().trim();
-                if (name.isEmpty()) { field.setError(uiText("أدخل اسم الفرد")); return; }
-                people.add(name);
-                getPreferences(MODE_PRIVATE).edit().putStringSet("family_members", new java.util.HashSet<>(people)).apply();
-                dialog.dismiss();
-                if (forCapture) startCapture(family, name);
-            });
-        }));
-        showOptionMenu(uiText("أفراد العائلة"), "إغلاق", actions);
-    }
-
-    private void startCapture(DocumentType type, String member) {
-        showCaptureSources(type.captureTitle(0), () -> prepareCapture(type, member, null, true),
-                () -> prepareCapture(type, member, null, false));
+    private void startCapture(DocumentType type) {
+        showCaptureSources(type.captureTitle(0), () -> prepareCapture(type, "", null, true),
+                () -> prepareCapture(type, "", null, false));
     }
 
     private void prepareCapture(DocumentType type, String member, String id, boolean takePhoto) {
@@ -1551,7 +1545,7 @@ public final class MainActivity extends Activity {
                 option("بطاقات متجاورة بالقياس الطبيعي", UiMark.NONE, () -> generatePdf(documents, PdfExport.Layout.CARD))));
     }
 
-    private record GeneratedPdf(File temporary, SavedPdfStore.Entry entry, int pages) {}
+    private record GeneratedPdf(File temporary, SavedPdfStore.Entry entry, PdfExport.PageInfo pages) {}
 
     private void generatePdf(List<ArchiveStore.Document> documents, PdfExport.Layout layout) {
         generatePdf(documents, layout, List.of(), null, output -> offerPdf(output.temporary, output.entry.title(), true));
@@ -1579,8 +1573,10 @@ public final class MainActivity extends Activity {
             android.print.PrintManager manager = getSystemService(android.print.PrintManager.class);
             if (manager == null) { offerPdf(output.temporary, output.entry.title(), true); return; }
             notifyUser("للطباعة بالقياس الطبيعي، اختر الحجم الفعلي 100٪.");
-            manager.print(output.entry.title(), new PdfPrintAdapter(output.temporary, output.entry.title(), output.pages),
-                    new android.print.PrintAttributes.Builder().setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4).build());
+            android.print.PrintAttributes.MediaSize a4 = android.print.PrintAttributes.MediaSize.ISO_A4;
+            manager.print(output.entry.title(),
+                    new PdfPrintAdapter(output.temporary, output.entry.title(), output.pages.count()),
+                    new android.print.PrintAttributes.Builder().setMediaSize(output.pages.landscape() ? a4.asLandscape() : a4).build());
         });
     }
 
@@ -1588,11 +1584,10 @@ public final class MainActivity extends Activity {
         List<ArchiveStore.Document> documents;
         final List<PdfExport.Mark> marks = new java.util.ArrayList<>();
         List<PdfExport.Sheet> sheets = List.of();
-        File file;
         WorkingPdf(List<ArchiveStore.Document> documents) { this.documents = List.copyOf(documents); }
     }
 
-    private record BuiltPreview(File file, List<PdfExport.Sheet> sheets, List<PdfExport.Mark> marks) {}
+    private record BuiltPreview(List<PdfExport.Sheet> sheets, List<PdfExport.Mark> marks, int index, PdfPage page) {}
 
     private void previewPdf(List<ArchiveStore.Document> documents) {
         prepareWorking(new WorkingPdf(documents), 0);
@@ -1603,40 +1598,45 @@ public final class MainActivity extends Activity {
     }
 
     private void prepareWorking(WorkingPdf draft, int page, List<ArchiveStore.Document> order) {
+        List<ArchiveStore.Document> selection = List.copyOf(order);
         List<PdfExport.Mark> marks = List.copyOf(draft.marks);
         runJob("جارٍ تجهيز المعاينة…", () -> {
-            File target = temporaryPdf();
-            try {
-                List<PdfExport.Sheet> sheets = PdfExport.plan(order, PdfExport.Layout.MIXED);
-                if (sheets.isEmpty()) throw new IOException("No preview pages");
-                List<PdfExport.Mark> retained = marks.stream().map(mark -> mark.page() < sheets.size() ? mark
-                        : new PdfExport.Mark(sheets.size() - 1, mark.x(), mark.y(), mark.ink(), mark.photo()))
-                        .collect(java.util.stream.Collectors.toList());
-                try (OutputStream output = new FileOutputStream(target)) { PdfExport.writeSheets(sheets, retained, output); }
-                return new BuiltPreview(target, sheets, retained);
-            } catch (IOException | RuntimeException failure) {
-                target.delete();
-                throw failure;
-            }
+            List<PdfExport.Sheet> sheets = PdfExport.plan(selection, PdfExport.Layout.MIXED);
+            if (sheets.isEmpty()) throw new IOException("No preview pages");
+            List<PdfExport.Mark> retained = marks.stream().map(mark -> mark.page() < sheets.size() ? mark
+                    : new PdfExport.Mark(sheets.size() - 1, mark.x(), mark.y(), mark.ink(), mark.photo()))
+                    .collect(java.util.stream.Collectors.toList());
+            int index = Math.min(page, sheets.size() - 1);
+            Bitmap image = SheetPreview.render(sheets.get(index), index, retained);
+            return new BuiltPreview(sheets, retained, index, new PdfPage(image, sheets.size()));
         }, built -> {
-            File before = draft.file;
-            draft.file = built.file();
             draft.sheets = built.sheets();
-            draft.documents = List.copyOf(order);
+            draft.documents = selection;
             draft.marks.clear();
             draft.marks.addAll(built.marks());
-            if (before != null) worker.execute(before::delete);
-            showWorkingPage(draft, Math.min(page, built.sheets().size() - 1), null);
-        });
+            displayWorkingPage(draft, built.index(), null, built.page());
+        }, this::previewError, abandoned -> abandoned.page().image().recycle());
     }
 
     private void showWorkingPage(WorkingPdf draft, int page, Consumer<Geometry.Point> place) {
+        PdfExport.Sheet sheet = draft.sheets.get(page);
+        int count = draft.sheets.size();
+        List<PdfExport.Mark> marks = List.copyOf(draft.marks);
+        runJob("جارٍ تحميل الصفحة…", () -> new PdfPage(SheetPreview.render(sheet, page, marks), count),
+                preview -> displayWorkingPage(draft, page, place, preview), this::previewError,
+                abandoned -> abandoned.image().recycle());
+    }
+
+    private void displayWorkingPage(WorkingPdf draft, int page, Consumer<Geometry.Point> place, PdfPage preview) {
         Runnable back = place == null ? this::showHome : () -> showWorkingPage(draft, page, null);
-        runJob("جارٍ تحميل الصفحة…", () -> renderPdfPage(draft.file, page, null),
-                preview -> presentPdfPage(preview, page, back, place == null ? "خيارات" : "إلغاء",
-                        place == null ? () -> workingOptions(draft, page) : back,
-                        next -> showWorkingPage(draft, next, null), place,
-                        place == null ? () -> workingToolbar(draft, page) : null, place == null ? draft : null));
+        presentPdfPage(preview, page, back, place == null ? "خيارات" : "إلغاء",
+                place == null ? () -> workingOptions(draft, page) : back,
+                next -> showWorkingPage(draft, next, null), place,
+                place == null ? () -> workingToolbar(draft, page) : null, place == null ? draft : null);
+    }
+
+    private void previewError() {
+        notifyUser("تعذّر عرض المعاينة. تحقّق من صور المستمسكات المحددة.");
     }
 
     private void workingToolbar(WorkingPdf draft, int page) {
@@ -1832,8 +1832,7 @@ public final class MainActivity extends Activity {
         runJob("جارٍ تجهيز PDF…", () -> {
             File pdf = temporaryPdf();
             try {
-                PdfExport.create(documents, layout, pdf, marks, password);
-                int pages = password == null ? pdfPages(pdf) : 0;
+                PdfExport.PageInfo pages = PdfExport.create(documents, layout, pdf, marks, password);
                 return new GeneratedPdf(pdf, pdfArchive.save(pdf, documents, pdfTitle, password != null), pages);
             } catch (IOException | RuntimeException failure) {
                 pdf.delete();
@@ -1843,13 +1842,6 @@ public final class MainActivity extends Activity {
             saved = pdfArchive.list();
             onReady.accept(output);
         });
-    }
-
-    private static int pdfPages(File file) throws IOException {
-        try (android.graphics.pdf.PdfRenderer renderer = new android.graphics.pdf.PdfRenderer(
-                android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY))) {
-            return renderer.getPageCount();
-        }
     }
 
     private File temporaryPdf() {
@@ -1937,7 +1929,8 @@ public final class MainActivity extends Activity {
         runJob("جارٍ تحميل PDF…", () -> renderPdfPage(entry.file(), index, password),
                 preview -> presentPdfPage(preview, index, this::showSaved, "خيارات", () -> savedOptions(entry),
                         next -> openSaved(entry, next, password), null, null, null),
-                () -> { if (password != null) notifyUser("تعذّر فتح الملف بكلمة المرور المدخلة."); });
+                () -> notifyUser(password != null ? "تعذّر فتح الملف بكلمة المرور المدخلة." : "تعذّر عرض ملف PDF المحفوظ."),
+                abandoned -> abandoned.image().recycle());
     }
 
     private static PdfPage renderPdfPage(File source, int index, String password) throws IOException {
@@ -1970,12 +1963,19 @@ public final class MainActivity extends Activity {
         startScreen();
         navigation(draft == null ? "معاينة PDF" : "معاينة الطباعة", iconButton(UiMark.BACK, "رجوع", back),
                 button(option, PALE, INK, action));
-        if (draft != null) {
+        if (place == null) {
             LinearLayout info = horizontal();
             info.setGravity(Gravity.CENTER_VERTICAL);
-            info.addView(statusPill("A4 · " + uiText("الحجم الفعلي"), PRIMARY, ACCENT));
-            append(info, new View(this), 0, 1);
-            info.addView(statusPill("صفحة " + (index + 1) + " من " + preview.count, PALE, MUTED));
+            if (draft != null) {
+                info.addView(statusPill("A4 · " + uiText("الحجم الفعلي"), PRIMARY, ACCENT));
+            }
+            TextView pageNumber = text("صفحة " + (index + 1) + " من " + preview.count, 12, MUTED, true);
+            pageNumber.setGravity(Gravity.CENTER);
+            append(info, pageNumber, 4, 1);
+            TextView home = button("الرئيسية", PALE, INK, this::showHome);
+            home.setMinHeight(dp(44));
+            home.setPadding(dp(12), dp(6), dp(12), dp(6));
+            info.addView(home);
             append(root, info, 13);
         }
         if (place != null) append(root, text("المس مكان وضع الإضافة على الصفحة", 15, ACCENT, true), 8);
@@ -2875,7 +2875,8 @@ public final class MainActivity extends Activity {
 
     private void goBack() {
         if (busy) return;
-        if (screen == Screen.CROP) discardCrop();
+        if (drawerOverlay != null) closeDrawer();
+        else if (screen == Screen.CROP) discardCrop();
         else if (screen == Screen.PAGE) showDocument(current);
         else if (screen == Screen.PDF) { if (pdfBack != null) pdfBack.run(); else showSaved(); }
         else if (screen == Screen.DETAILS || screen == Screen.SAVED || screen == Screen.SETTINGS) showHome();
@@ -2895,8 +2896,10 @@ public final class MainActivity extends Activity {
     }
 
     private void startScreen() {
+        closeDrawer();
         getWindow().setStatusBarColor(BACKGROUND);
         getWindow().setNavigationBarColor(BACKGROUND);
+        screenHost = new FrameLayout(this);
         root = vertical();
         root.setBackgroundColor(BACKGROUND);
         root.setLayoutDirection(layoutDirection());
@@ -2907,7 +2910,8 @@ public final class MainActivity extends Activity {
             view.setPadding(safe.left + dp(20), safe.top + dp(6), safe.right + dp(20), safe.bottom + dp(10));
             return WindowInsets.CONSUMED;
         });
-        setContentView(root);
+        screenHost.addView(root, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(screenHost);
         root.requestApplyInsets();
         View content = root;
         content.post(() -> {
