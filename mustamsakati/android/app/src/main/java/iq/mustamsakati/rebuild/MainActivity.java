@@ -436,7 +436,8 @@ public final class MainActivity extends Activity {
         logo.setClipToOutline(true);
         logo.setBackground(shape(PRIMARY, 17));
         brandRow.addView(logo, new LinearLayout.LayoutParams(dp(68), dp(68)));
-        append(brandRow, new View(this), 0, 1);
+        // This spacer fills the remaining width only. A wrap-content View can take the drawer's viewport height.
+        brandRow.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1));
         brandRow.addView(iconButton(UiMark.CLOSE, "إغلاق القائمة", this::closeDrawer),
                 new LinearLayout.LayoutParams(dp(44), dp(44)));
         append(heading, brandRow, 0);
