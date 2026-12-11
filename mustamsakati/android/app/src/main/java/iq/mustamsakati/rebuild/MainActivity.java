@@ -203,46 +203,52 @@ public final class MainActivity extends Activity {
                 ? new File(TransferProvider.folder(this, folder), value) : null;
     }
 
+    // A launcher alias must use the same settings file as the original MainActivity entry point.
+    private android.content.SharedPreferences preferences() {
+        return getSharedPreferences("MainActivity", MODE_PRIVATE);
+    }
+
     private void showHome() {
         screen = Screen.HOME;
         current = null;
         startScreen();
         navigation("مستمسكاتي", iconButton(UiMark.MENU, "القائمة", this::showMenu),
                 iconButton(UiMark.ARCHIVE, "المستندات المحفوظة", this::showSaved));
+        LinearLayout body = scrollContent(scroll(root, true));
+        TextView heading = text("مستمسكاتك", 29, INK, true);
+        heading.setAccessibilityHeading(true);
+        append(body, heading, 16);
+        TextView printCount = text(printSelectionLabel(), 14, MUTED, false);
+        printCount.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        append(body, printCount, 5);
         if (docs.isEmpty()) {
             LinearLayout empty = vertical();
             empty.setGravity(Gravity.CENTER);
-            empty.setPadding(dp(17), dp(18), dp(17), dp(27));
+            empty.setPadding(dp(16), dp(23), dp(16), dp(23));
+            empty.setBackground(bordered(PAPER, 20, BORDER, false));
             UiMark art = new UiMark(this, UiMark.STACK, ACCENT);
-            empty.addView(art, new LinearLayout.LayoutParams(dp(157), dp(125)));
-            TextView title = text("ابدأ بإضافة أول مستمسك", 22, INK, true);
+            empty.addView(art, new LinearLayout.LayoutParams(dp(65), dp(59)));
+            TextView title = text("ابدأ بإضافة أول مستمسك", 20, INK, true);
             title.setGravity(Gravity.CENTER);
-            append(empty, title, 20);
-            TextView hint = text("صوّر البطاقة، والتطبيق يقصّها ويعدّلها ويرتّبها على ورقة A4 بحجمها الحقيقي.",
-                    14, MUTED, false);
+            append(empty, title, 8);
+            TextView hint = text("صوّر البطاقة أو اختر صورة لتجهيزها للطباعة.", 14, MUTED, false);
             hint.setGravity(Gravity.CENTER);
-            append(empty, hint, 7);
+            append(empty, hint, 5);
             View add = decoratedButton("إضافة مستمسك", UiMark.ADD, ACTION, ON_ACTION, this::chooseType);
-            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(206), dp(54));
-            size.topMargin = dp(23);
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-2, -2);
+            size.topMargin = dp(16);
             empty.addView(add, size);
-            root.addView(empty, new LinearLayout.LayoutParams(-1, 0, 1));
+            append(body, empty, 17);
             return;
         }
-        LinearLayout body = scrollContent(scroll(root, true));
-        TextView heading = text("مستمسكاتك", 32, INK, true);
-        heading.setAccessibilityHeading(true);
-        append(body, heading, 20);
-        TextView printCount = text(printSelectionLabel(), 14, MUTED, false);
-        printCount.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        append(body, printCount, 1);
         LinearLayout add = decoratedButton("إضافة مستمسك", UiMark.ADD, PRIMARY, ACCENT, this::chooseType);
         add.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         add.setPaddingRelative(dp(14), dp(8), dp(14), dp(8));
-        add.setMinimumHeight(dp(54));
-        append(body, add, 18);
+        add.setMinimumHeight(dp(46));
+        add.setBackground(bordered(PRIMARY, 14, mix(ACCENT, BORDER, .35f), false));
+        append(body, add, 16);
         LinearLayout footer = horizontal();
-        footer.setPadding(dp(20), dp(10), dp(20), dp(3));
+        footer.setPadding(dp(16), dp(10), dp(16), dp(4));
         footer.setBackground(bordered(PAPER, 0, BORDER, false));
         View previewButton = decoratedButton("معاينة", UiMark.VIEW, PAPER, INK,
                 () -> withSelected("حدد مستمسكاً واحداً على الأقل للمعاينة", this::previewPdf));
@@ -255,16 +261,16 @@ public final class MainActivity extends Activity {
         View clear = decoratedButton("مسح جميع المستندات", UiMark.DELETE, Color.TRANSPARENT, MUTED, this::clearDocuments);
         append(body, clear, 15);
         LinearLayout.LayoutParams bar = new LinearLayout.LayoutParams(-1, -2);
-        bar.setMarginStart(-dp(20));
-        bar.setMarginEnd(-dp(20));
+        bar.setMarginStart(-dp(16));
+        bar.setMarginEnd(-dp(16));
         root.setClipToPadding(false);
         root.addView(footer, bar);
     }
 
     private String printSelectionLabel() {
-        return String.format(english ? Locale.ENGLISH : Locale.forLanguageTag("ar"),
-                uiText("المستمسكات المحددة للطباعة: %d"),
-                docs.stream().filter(document -> !unselected.contains(document.id())).count());
+        return String.format(english ? Locale.ENGLISH : Locale.forLanguageTag("ar-IQ"),
+                uiText("%1$d من %2$d مستمسكات محددة للطباعة"),
+                docs.stream().filter(document -> !unselected.contains(document.id())).count(), docs.size());
     }
 
     private View homeDocument(ArchiveStore.Document document, TextView printCount) {
@@ -291,6 +297,7 @@ public final class MainActivity extends Activity {
         }
         append(header, labels, 0, 1);
         View options = iconButton(UiMark.MORE, "خيارات " + document.title(), () -> documentOptions(document));
+        options.setBackground(ripple(Color.TRANSPARENT, 12));
         header.addView(options, new LinearLayout.LayoutParams(dp(40), dp(43)));
         android.widget.CheckBox included = new android.widget.CheckBox(this);
         included.setButtonTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
@@ -330,7 +337,8 @@ public final class MainActivity extends Activity {
             image.setClipToOutline(true);
             image.setContentDescription(uiText(pageLabel(document, index)));
             image.setOnClickListener(view -> { if (!busy) openPage(document, index); });
-            slot.addView(image, new LinearLayout.LayoutParams(-1, dp(94)));
+            int thumbnailHeight = DocumentType.forLabel(document.category()).fullPage() ? 120 : 94;
+            slot.addView(image, new LinearLayout.LayoutParams(-1, dp(thumbnailHeight)));
             loadThumbnail(document.pages().get(index), image);
         }
         TextView caption = text(label, 13, missing ? WARNING : MUTED, false);
@@ -370,7 +378,7 @@ public final class MainActivity extends Activity {
 
     private List<ArchiveStore.Document> orderedDocuments() {
         List<ArchiveStore.Document> documents = archive.documents();
-        List<String> order = List.of(getPreferences(MODE_PRIVATE).getString("document_order", "").split(","));
+        List<String> order = List.of(preferences().getString("document_order", "").split(","));
         java.util.Map<String, Integer> positions = new java.util.HashMap<>();
         for (int i = 0; i < order.size(); i++) positions.put(order.get(i), i);
         documents.sort(java.util.Comparator.comparingInt(document -> positions.getOrDefault(document.id(), Integer.MAX_VALUE)));
@@ -382,7 +390,7 @@ public final class MainActivity extends Activity {
         if (position < 0 || target < 0 || target >= docs.size() || busy) return;
         java.util.Collections.swap(docs, position, target);
         List<String> order = docs.stream().map(ArchiveStore.Document::id).collect(java.util.stream.Collectors.toList());
-        getPreferences(MODE_PRIVATE).edit().putString("document_order", String.join(",", order)).apply();
+        preferences().edit().putString("document_order", String.join(",", order)).apply();
         showHome();
     }
 
@@ -408,7 +416,7 @@ public final class MainActivity extends Activity {
                     docs = updated;
                     unselected.clear();
                     thumbnails.evictAll();
-                    getPreferences(MODE_PRIVATE).edit().remove("family_members").remove("document_order").apply();
+                    preferences().edit().remove("family_members").remove("document_order").apply();
                     showHome();
                     notifyUser("تم مسح جميع المستندات");
                 }, () -> {
@@ -421,49 +429,52 @@ public final class MainActivity extends Activity {
     private void showMenu() {
         if (drawerOverlay != null || screenHost == null) return;
         FrameLayout overlay = new FrameLayout(this);
-        overlay.setBackgroundColor(0xB8000000);
+        overlay.setBackgroundColor(0x99000000);
         overlay.setOnClickListener(view -> closeDrawer());
         overlay.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout panel = vertical();
         panel.setLayoutDirection(layoutDirection());
         LinearLayout heading = vertical();
-        heading.setPadding(dp(24), dp(10), dp(24), dp(16));
-        heading.setBackgroundColor(PRIMARY);
-        LinearLayout brandRow = horizontal();
-        brandRow.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(getResources().getIdentifier("ic_app", "drawable", getPackageName()));
-        logo.setClipToOutline(true);
-        logo.setBackground(shape(PRIMARY, 17));
-        brandRow.addView(logo, new LinearLayout.LayoutParams(dp(68), dp(68)));
-        // This spacer fills the remaining width only. A wrap-content View can take the drawer's viewport height.
-        brandRow.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1));
-        brandRow.addView(iconButton(UiMark.CLOSE, "إغلاق القائمة", this::closeDrawer),
-                new LinearLayout.LayoutParams(dp(44), dp(44)));
-        append(heading, brandRow, 0);
-        append(heading, text("مستمسكاتي", 28, INK, true), 12);
-        append(heading, text("تصوير المستمسكات وتجهيزها للطباعة", 14, MUTED, false), 2);
+        heading.setPadding(dp(18), dp(12), dp(18), dp(17));
+        heading.setBackgroundColor(mix(ACCENT, PAPER, .16f));
+        LinearLayout title = horizontal();
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        TextView titleLabel = text("القائمة", 19, INK, true);
+        titleLabel.setAccessibilityHeading(true);
+        append(title, titleLabel, 0, 1);
+        title.addView(iconButton(UiMark.CLOSE, "إغلاق القائمة", this::closeDrawer),
+                new LinearLayout.LayoutParams(dp(40), dp(40)));
+        heading.addView(title);
+        LinearLayout brand = horizontal();
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView logo = launcherTile(LauncherIcon.selected(this));
+        brand.addView(logo, new LinearLayout.LayoutParams(dp(58), dp(58)));
+        append(brand, text("مستمسكاتي", 22, INK, true), 10, 1);
+        append(heading, brand, 10);
+        append(heading, text("تصوير المستمسكات وتجهيزها للطباعة", 14, MUTED, false), 9);
         panel.addView(heading);
+
         LinearLayout groups = vertical();
-        groups.setPadding(dp(22), dp(8), dp(22), dp(16));
-        append(panel, groups, 0);
-        append(groups, drawerItem("المستندات المحفوظة", "الملفات التي طبعتها أو حفظتها أو شاركتها", UiMark.FOLDER,
-                saved.size(), this::showSaved), 2);
-        append(groups, drawerItem("النسخ الاحتياطي", "تصدير واستعادة نسخة احتياطية", UiMark.LOCK,
-                0, this::showBackup), 2);
-        append(groups, drawerItem("الحماية", "قفل البصمة وحماية الشاشة", UiMark.SHIELD,
-                0, this::showSecurity), 2);
+        groups.setPadding(dp(12), dp(12), dp(12), dp(16));
+        panel.addView(groups);
+        View home = drawerItem("الرئيسية", UiMark.STACK, 0, this::showHome);
+        home.setBackground(bordered(PRIMARY, 13, mix(ACCENT, BORDER, .35f), false));
+        home.setSelected(true);
+        append(groups, home, 0);
+        append(groups, drawerItem("المستندات المحفوظة", UiMark.ARCHIVE, saved.size(), this::showSaved), 4);
+        append(groups, drawerItem("النسخ الاحتياطي", UiMark.LOCK, 0, this::showBackup), 4);
+
         View separator = new View(this);
         separator.setBackgroundColor(BORDER);
         LinearLayout.LayoutParams divider = new LinearLayout.LayoutParams(-1, dp(1));
-        divider.setMargins(dp(2), dp(6), dp(2), dp(6));
+        divider.setMargins(dp(4), dp(10), dp(4), dp(10));
         groups.addView(separator, divider);
-        append(groups, drawerItem("اللغة", english ? "English" : "العربية", UiMark.LANGUAGE,
-                0, this::showLanguage), 2);
-        append(groups, drawerItem("المظهر", appearanceAccent().label + " · " + appearanceLabel(), UiMark.AUTO,
-                0, this::showAppearance), 2);
-        append(groups, drawerItem("نوع الخط", fontLabel(fontFamily) + " · " + AppTypography.size(this) + "%", UiMark.TYPE,
-                0, this::showFontSettings), 2);
+
+        append(groups, drawerItem("المظهر", UiMark.SUN, 0, this::showAppearance), 0);
+        append(groups, drawerItem("نوع الخط", UiMark.TYPE, 0, this::showFontSettings), 4);
+        append(groups, drawerItem("أيقونة التطبيق", UiMark.GALLERY, 0, this::showLauncherIcons), 4);
+        append(groups, drawerItem("الحماية", UiMark.SHIELD, 0, this::showSecurity), 4);
+        append(groups, drawerItem("اللغة", UiMark.LANGUAGE, 0, this::showLanguage), 4);
         ScrollView content = new ScrollView(this);
         content.setFillViewport(true);
         content.setVerticalScrollBarEnabled(false);
@@ -490,8 +501,8 @@ public final class MainActivity extends Activity {
         });
         overlay.setOnApplyWindowInsetsListener((view, insets) -> {
             Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            heading.setPadding(dp(24), dp(16) + safe.top, dp(24), dp(16));
-            groups.setPadding(dp(22) + safe.left, dp(8), dp(22) + safe.right, dp(16) + safe.bottom);
+            heading.setPadding(dp(18) + safe.left, dp(12) + safe.top, dp(18) + safe.right, dp(17));
+            groups.setPadding(dp(12) + safe.left, dp(12), dp(12) + safe.right, dp(16) + safe.bottom);
             return WindowInsets.CONSUMED;
         });
         root.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -507,20 +518,15 @@ public final class MainActivity extends Activity {
         root.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
     }
 
-    private View drawerItem(String title, String subtitle, int mark, int count, Runnable action) {
+    private View drawerItem(String title, int mark, int count, Runnable action) {
         LinearLayout item = horizontal();
         item.setBackground(ripple(Color.TRANSPARENT, 14));
-        item.setPadding(dp(3), dp(8), dp(3), dp(8));
-        item.setMinimumHeight(dp(66));
+        item.setPaddingRelative(dp(10), dp(6), dp(10), dp(6));
+        item.setMinimumHeight(dp(48));
         item.setGravity(Gravity.CENTER_VERTICAL);
-        int iconColor = ACCENT;
-        UiMark icon = new UiMark(this, mark, iconColor);
-        icon.setBackground(shape(PRIMARY, 12));
-        item.addView(icon, new LinearLayout.LayoutParams(dp(42), dp(42)));
-        LinearLayout labels = vertical();
-        append(labels, text(title, 16, INK, true), 0);
-        append(labels, text(subtitle, 13, MUTED, false), 1);
-        append(item, labels, 16, 1);
+        UiMark icon = new UiMark(this, mark, ACCENT);
+        item.addView(icon, new LinearLayout.LayoutParams(dp(27), dp(27)));
+        append(item, text(title, 16, INK, true), 8, 1);
         if (count > 0) {
             TextView badge = text(String.valueOf(count), 12, INK, true);
             badge.setGravity(Gravity.CENTER);
@@ -537,6 +543,78 @@ public final class MainActivity extends Activity {
             action.run();
         });
         return item;
+    }
+
+    private ImageView launcherTile(LauncherIcon icon) {
+        ImageView image = new ImageView(this);
+        image.setImageResource(icon.tile(this));
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        image.setBackground(shape(PRIMARY, 12));
+        image.setClipToOutline(true);
+        image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return image;
+    }
+
+    private void showLauncherIcons() {
+        LinearLayout body = vertical();
+        Dialog dialog = bottomSheet("أيقونة التطبيق", "اختر الأيقونة التي تظهر على الشاشة الرئيسية.", body);
+        LauncherIcon currentIcon = LauncherIcon.selected(this);
+        LauncherIcon[] pending = {currentIcon};
+        java.util.Map<LauncherIcon, LinearLayout> choices = new java.util.EnumMap<>(LauncherIcon.class);
+        List<LauncherIcon> icons = List.of(LauncherIcon.values());
+        LinearLayout row = null;
+        for (int i = 0; i < icons.size(); i++) {
+            LauncherIcon icon = icons.get(i);
+            if (i % 3 == 0) {
+                row = horizontal();
+                append(body, row, i == 0 ? 0 : 8);
+            }
+            LinearLayout tile = vertical();
+            tile.setPadding(dp(4), dp(8), dp(4), dp(6));
+            tile.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            tile.setMinimumHeight(dp(108));
+            tile.addView(launcherTile(icon), new LinearLayout.LayoutParams(dp(56), dp(56)));
+            String number = java.text.NumberFormat.getIntegerInstance(english ? Locale.ENGLISH
+                    : Locale.forLanguageTag("ar-IQ")).format(icon.number);
+            TextView label = text(number + " · " + icon.label, 13, INK, true);
+            label.setGravity(Gravity.CENTER);
+            append(tile, label, 5);
+            tile.setFocusable(true);
+            tile.setScreenReaderFocusable(true);
+            choices.put(icon, tile);
+            styleLauncherChoice(tile, icon == currentIcon);
+            tile.setOnClickListener(view -> {
+                pending[0] = icon;
+                choices.forEach((choice, control) -> styleLauncherChoice(control, choice == icon));
+            });
+            append(row, tile, i % 3 == 0 ? 0 : 7, 1);
+        }
+        int emptyColumns = (3 - icons.size() % 3) % 3;
+        if (emptyColumns > 0) {
+            LinearLayout.LayoutParams space = new LinearLayout.LayoutParams(0, 0, emptyColumns);
+            space.setMarginStart(dp(7));
+            row.addView(new View(this), space);
+        }
+        LinearLayout actions = horizontal();
+        append(actions, button("إلغاء", PALE, INK, dialog::dismiss), 0, 1);
+        append(actions, button("اعتماد الأيقونة", ACTION, ON_ACTION, () -> {
+            try {
+                if (pending[0] != currentIcon) pending[0].apply(this);
+                dialog.dismiss();
+                showHome();
+                if (pending[0] != currentIcon) notifyUser("تم تغيير أيقونة التطبيق");
+            } catch (RuntimeException failure) {
+                android.util.Log.w("Mustamsakati", "Launcher icon could not be changed", failure);
+                notifyUser("تعذّر تغيير أيقونة التطبيق.");
+            }
+        }), 8, 1.3f);
+        append(body, actions, 12);
+        dialog.show();
+    }
+
+    private void styleLauncherChoice(LinearLayout tile, boolean selected) {
+        tile.setSelected(selected);
+        tile.setBackground(bordered(selected ? PRIMARY : PALE, 14, selected ? ACCENT : BORDER, false));
     }
 
     private String uiText(String value) { return english ? UiLanguage.english(this, value) : value; }
@@ -590,7 +668,6 @@ public final class MainActivity extends Activity {
         append(row, pictureTile("التقاط صورة", UiMark.CAMERA, true, () -> { dialog.dismiss(); takePhoto.run(); }), 0, 1);
         append(row, pictureTile("اختيار من المعرض", UiMark.GALLERY, true, () -> { dialog.dismiss(); fromGallery.run(); }), 12, 1);
         append(body, row, 8);
-        append(body, text("يفتح اختيار المعرض منتقي الصور في أندرويد", 13, MUTED, false), 14);
         dialog.show();
     }
 
@@ -599,6 +676,10 @@ public final class MainActivity extends Activity {
         startScreen();
         navigation("المستندات المحفوظة", iconButton(UiMark.BACK, "رجوع", this::showHome), null);
         LinearLayout body = scrollContent(scroll(root, true));
+        TextView title = text("المستندات المحفوظة", 27, INK, true);
+        title.setAccessibilityHeading(true);
+        append(body, title, 14);
+        append(body, text("معاينات PDF التي حفظتها من التطبيق", 14, MUTED, false), 4);
         EditText field = new EditText(this);
         field.setSingleLine(true);
         field.setTextSize(sp(15));
@@ -628,11 +709,8 @@ public final class MainActivity extends Activity {
         if (!members.contains(memberFilter)) memberFilter = "";
         typeFilters = filterStrip(body);
         memberFilters = filterStrip(body);
-        TextView heading = text("المستندات الأخيرة", 23, INK, true);
-        heading.setAccessibilityHeading(true);
-        append(body, heading, 18);
         results = vertical();
-        append(body, results, 10);
+        append(body, results, 8);
         updateSavedFilters(categories, members);
         field.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
@@ -693,10 +771,20 @@ public final class MainActivity extends Activity {
             append(results, row, 8);
         }
         if (found == 0) {
-            TextView empty = text(saved.isEmpty() ? "ملفات PDF التي تجهّزها تظهر هنا." : "ماكو نتائج تطابق البحث.",
-                    15, MUTED, false);
+            LinearLayout panel = vertical();
+            panel.setPadding(dp(12), dp(19), dp(12), dp(19));
+            panel.setGravity(Gravity.CENTER);
+            panel.setBackground(bordered(PAPER, 20, BORDER, false));
+            panel.addView(new UiMark(this, UiMark.ARCHIVE, ACCENT), new LinearLayout.LayoutParams(dp(45), dp(45)));
+            TextView empty = text(saved.isEmpty() ? "بعد ما حفظت أي مستند" : "ماكو نتائج تطابق البحث.", 18, INK, true);
             empty.setGravity(Gravity.CENTER);
-            append(results, empty, 24);
+            append(panel, empty, 6);
+            if (saved.isEmpty()) {
+                TextView hint = text("تظهر الملفات هنا بعد حفظها من شاشة المعاينة.", 14, MUTED, false);
+                hint.setGravity(Gravity.CENTER);
+                append(panel, hint, 5);
+            }
+            append(results, panel, 8);
         }
     }
 
@@ -910,9 +998,14 @@ public final class MainActivity extends Activity {
         return size.width() / size.height();
     }
 
-    private void retakePhoto() {
-        retakingPhoto = true;
-        camera();
+    private void replaceCropPhoto() {
+        showCaptureSources("استبدال الصورة", () -> {
+            retakingPhoto = true;
+            camera();
+        }, () -> {
+            retakingPhoto = true;
+            pickImage();
+        });
     }
 
     private int capturePage(ArchiveStore.Document document) {
@@ -992,7 +1085,7 @@ public final class MainActivity extends Activity {
 
     private void openCrop(Uri uri, File captured, boolean keepCrop) {
         boolean fromCamera = captured != null;
-        boolean automatic = getPreferences(MODE_PRIVATE).getBoolean("scan_auto", true);
+        boolean automatic = preferences().getBoolean("scan_auto", true);
         double aspect = cropAspect(fromCamera);
         runJob("جاري تحديد حواف المستمسك...", () -> {
             File source = captured == null ? new File(TransferProvider.folder(this, "capture"),
@@ -1061,7 +1154,7 @@ public final class MainActivity extends Activity {
         screen = Screen.CROP;
         startScreen();
         navigation("ضبط المستمسك", iconButton(UiMark.BACK, "إلغاء", this::discardCrop), null);
-        TextView title = text("ضبط الحواف", 31, INK, true);
+        TextView title = text("ضبط الحواف", 28, INK, true);
         title.setAccessibilityHeading(true);
         append(root, title, 15);
         if (pendingType != null) {
@@ -1091,15 +1184,18 @@ public final class MainActivity extends Activity {
         append(tools, cropTool("تدوير", UiMark.RESTORE, false, this::cropAdjustments), 6, 1);
         append(tools, cropTool("المعالجة", UiMark.TUNE, true, this::chooseTreatment), 6, 1);
         root.addView(tools);
-        if (cropFromCamera) append(root, button("إعادة التصوير", PALE, INK, this::retakePhoto), 7);
         String saveLabel = editingSavedPage ? "حفظ تعديل الصورة" : pendingPage >= 0 ? "قص واستبدال الصورة" : "قص وحفظ الصفحة";
-        append(root, button(saveLabel, ACTION, ON_ACTION, () -> {
+        LinearLayout actions = horizontal();
+        append(actions, cropTool("استبدال الصورة", UiMark.CAMERA, false, this::replaceCropPhoto), 0, 1);
+        append(actions, decoratedButton(saveLabel, UiMark.CHECK, ACTION, ON_ACTION, () -> {
             ArchiveStore.Document document = destinationDocument();
             if (document != null) finishCrop(document, document.title(), document.category());
             else if (pendingType == null) nameDialog(null);
             else finishCrop(null, pendingMember.isEmpty() ? pendingType.label() : pendingType.label() + " — " + pendingMember,
                     pendingType.label());
-        }), 7);
+        }), 8, 1.35f);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        append(root, actions, 8);
     }
 
     private void styleCropNotice(boolean review) {
@@ -1109,26 +1205,18 @@ public final class MainActivity extends Activity {
     }
 
     private View cropTool(String title, int mark, boolean accent, Runnable action) {
-        LinearLayout tool = vertical();
-        tool.setGravity(Gravity.CENTER);
-        tool.setPadding(dp(2), dp(7), dp(2), dp(5));
-        tool.setMinimumHeight(dp(61));
-        tool.setBackground(ripple(accent ? PRIMARY : PALE, 14));
-        int ink = accent ? ACCENT : INK;
-        UiMark icon = new UiMark(this, mark, ink);
-        tool.addView(icon, new LinearLayout.LayoutParams(dp(26), dp(24)));
-        TextView label = text(title, 12, ink, true);
-        label.setGravity(Gravity.CENTER);
-        append(tool, label, 2);
+        LinearLayout tool = decoratedButton(title, mark, accent ? PRIMARY : PALE, accent ? ACCENT : INK, action);
+        tool.setMinimumHeight(dp(46));
+        tool.setPadding(dp(3), dp(5), dp(3), dp(5));
+        tool.setBackground(bordered(accent ? PRIMARY : PALE, 14, BORDER, false));
+        ((TextView) tool.getChildAt(1)).setTextSize(sp(12));
         tool.setScreenReaderFocusable(true);
-        tool.setFocusable(true);
-        tool.setOnClickListener(view -> { if (!busy) action.run(); });
         return tool;
     }
 
     private String resultText(DocumentDetector.Result result) {
         if (result.weakEdge() >= 0) return "راجع الضلع المميّز باللون الكهرماني واسحبه لضبط القص.";
-        return result.detected() ? "تم تحديد حواف المستمسك تلقائياً. اسحب الزوايا لتعديلها بدقة إن لزم."
+        return result.detected() ? "تم اقتراح الحدود. اسحب الزوايا أو منتصف الضلع لتعديلها."
                 : "لم يتم التعرف على الحواف تلقائياً. اسحب الزوايا الأربع إلى أطراف المستمسك.";
     }
 
@@ -1261,7 +1349,7 @@ public final class MainActivity extends Activity {
             automatic.setTextColor(INK);
             automatic.setTypeface(regularFont);
             automatic.setTextSize(sp(14));
-            automatic.setChecked(getPreferences(MODE_PRIVATE).getBoolean("scan_auto", true));
+            automatic.setChecked(preferences().getBoolean("scan_auto", true));
             tintSwitch(automatic);
             append(controls, automatic, 10);
             append(controls, presets, 6);
@@ -1273,7 +1361,7 @@ public final class MainActivity extends Activity {
                 processing = currentSettings();
                 filter = color;
                 cropView.changeFilter(color);
-                getPreferences(MODE_PRIVATE).edit().putBoolean("scan_auto", automatic.isChecked()).apply();
+                preferences().edit().putBoolean("scan_auto", automatic.isChecked()).apply();
                 dialog.dismiss();
                 if (color == ScanProcessing.ColorMode.BALANCED && balancedPreview == null) refreshBalancePreview();
             }), 9);
@@ -1642,16 +1730,24 @@ public final class MainActivity extends Activity {
 
     private void workingToolbar(WorkingPdf draft, int page) {
         if (draft.documents.size() > 1) {
-            append(root, button("ترتيب المستمسكات", PALE, INK, () -> choosePreviewOrder(draft, page)), 5);
+            LinearLayout order = horizontal();
+            order.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            TextView arrange = button("ترتيب المستمسكات", PALE, INK, () -> choosePreviewOrder(draft, page));
+            arrange.setPadding(dp(12), dp(7), dp(12), dp(7));
+            arrange.setMinHeight(dp(40));
+            order.addView(arrange);
+            append(root, order, 3);
         }
         LinearLayout row = horizontal();
-        append(row, button("حفظ PDF", PALE, INK, () -> generatePdf(draft.documents, PdfExport.Layout.MIXED,
-                draft.marks, null, output -> exportPdf(output.temporary(), output.entry().title()))), 0, 1);
+        View save = decoratedButton("حفظ PDF", UiMark.UPLOAD, PALE, INK,
+                () -> generatePdf(draft.documents, PdfExport.Layout.MIXED, draft.marks, null,
+                        output -> exportPdf(output.temporary(), output.entry().title())));
+        save.setBackground(bordered(PALE, 14, BORDER, false));
+        append(row, save, 0, 1);
         append(row, decoratedButton("طباعة", UiMark.PRINT, ACTION, ON_ACTION,
-                () -> startPrinting(draft.documents, draft.marks)), 9, 1.55f);
+                () -> startPrinting(draft.documents, draft.marks)), 8, 1);
         for (int i = 0; i < row.getChildCount(); i++) row.getChildAt(i).getLayoutParams().height = -1;
-        append(root, row, 7);
-        append(root, text("للطباعة بالقياس الطبيعي، اختر الحجم الفعلي 100٪.", 12, MUTED, false), 5);
+        append(root, row, 9);
     }
 
     private void workingOptions(WorkingPdf draft, int page) {
@@ -1962,34 +2058,56 @@ public final class MainActivity extends Activity {
         screen = Screen.PDF;
         pdfBack = back;
         startScreen();
-        navigation(draft == null ? "معاينة PDF" : "معاينة الطباعة", iconButton(UiMark.BACK, "رجوع", back),
-                button(option, PALE, INK, action));
+        String title = draft == null ? "معاينة PDF" : "معاينة الطباعة";
+        navigation(title, iconButton(UiMark.BACK, draft == null ? "رجوع" : "الرئيسية", back),
+                iconButton(option.equals("إلغاء") ? UiMark.CLOSE : UiMark.MORE, option, action));
+        String pageLabel = String.format(english ? Locale.ENGLISH : Locale.forLanguageTag("ar-IQ"),
+                uiText("صفحة %1$d من %2$d"), index + 1, preview.count);
         if (place == null) {
+            LinearLayout description = horizontal();
+            description.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout labels = vertical();
+            TextView heading = text(title, 25, INK, true);
+            heading.setAccessibilityHeading(true);
+            labels.addView(heading);
+            if (draft != null) append(labels, text("تنسيق المستمسكات على ورق A4", 13, MUTED, false), 4);
+            append(description, labels, 0, 1);
+            TextView home = button("الرئيسية", PALE, INK, this::showHome);
+            home.setMinHeight(dp(42));
+            home.setPadding(dp(10), dp(6), dp(10), dp(6));
+            description.addView(home);
+            append(root, description, 11);
+
             LinearLayout info = horizontal();
             info.setGravity(Gravity.CENTER_VERTICAL);
             if (draft != null) {
                 info.addView(statusPill("A4 · " + uiText("الحجم الفعلي"), PRIMARY, ACCENT));
             }
-            TextView pageNumber = text("صفحة " + (index + 1) + " من " + preview.count, 12, MUTED, true);
-            pageNumber.setGravity(Gravity.CENTER);
-            append(info, pageNumber, 4, 1);
-            TextView home = button("الرئيسية", PALE, INK, this::showHome);
-            home.setMinHeight(dp(44));
-            home.setPadding(dp(12), dp(6), dp(12), dp(6));
-            info.addView(home);
-            append(root, info, 13);
+            LinearLayout pages = horizontal();
+            pages.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+            View prev = iconButton(UiMark.BACK, "الصفحة السابقة", () -> next.accept(index - 1));
+            View after = iconButton(UiMark.BACK, "الصفحة التالية", () -> next.accept(index + 1));
+            after.setLayoutDirection(english ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+            prev.setEnabled(index > 0);
+            after.setEnabled(index + 1 < preview.count);
+            prev.setAlpha(prev.isEnabled() ? 1 : .48f);
+            after.setAlpha(after.isEnabled() ? 1 : .48f);
+            pages.addView(prev, new LinearLayout.LayoutParams(dp(40), dp(42)));
+            TextView pageNumber = text(pageLabel, 12, MUTED, true);
+            pageNumber.setPadding(dp(5), 0, dp(5), 0);
+            pages.addView(pageNumber, new LinearLayout.LayoutParams(-2, -2));
+            pages.addView(after, new LinearLayout.LayoutParams(dp(40), dp(42)));
+            append(info, pages, 5, 1);
+            append(root, info, 12);
+        } else {
+            append(root, text("المس مكان وضع الإضافة على الصفحة", 15, ACCENT, true), 8);
         }
-        if (place != null) append(root, text("المس مكان وضع الإضافة على الصفحة", 15, ACCENT, true), 8);
         ImageView image = new ImageView(this);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        image.setBackground(shape(PAPER, 12));
-        image.setClipToOutline(true);
         image.setImageBitmap(preview.image);
-        image.setContentDescription(uiText("صفحة " + (index + 1) + " من " + preview.count));
-        if (draft != null && PdfPreviewDrag.attach(image, draft.sheets.get(index), draft.documents, ACCENT,
-                (from, to) -> movePreview(draft, index, previewIndex(draft, from), previewIndex(draft, to)))) {
-            append(root, text("اسحب بطاقة فوق أخرى لتغيير ترتيبها.", 13, MUTED, false), 4);
-        }
+        image.setContentDescription(pageLabel);
+        if (draft != null) PdfPreviewDrag.attach(image, draft.sheets.get(index), draft.documents, ACCENT,
+                (from, to) -> movePreview(draft, index, previewIndex(draft, from), previewIndex(draft, to)));
         if (place != null) image.setOnTouchListener((view, event) -> {
             if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
                 double scale = Math.min((double) image.getWidth() / preview.image.getWidth(),
@@ -2001,17 +2119,13 @@ public final class MainActivity extends Activity {
             }
             return true;
         });
+        FrameLayout stage = new FrameLayout(this);
+        stage.setBackground(bordered(PAPER, 20, BORDER, false));
+        stage.setPadding(dp(10), dp(10), dp(10), dp(10));
+        stage.addView(image, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, 0, 1);
-        size.setMargins(0, dp(8), 0, dp(8));
-        root.addView(image, size);
-        LinearLayout actions = horizontal();
-        if (place == null && index > 0) append(actions, button("السابقة", PALE, INK, () -> next.accept(index - 1)), 0, 1);
-        TextView counter = text((index + 1) + " / " + preview.count, 15, INK, true);
-        counter.setGravity(Gravity.CENTER);
-        append(actions, counter, 6, 1);
-        if (place == null && index + 1 < preview.count) append(actions, button("التالية", PRIMARY, INK,
-                () -> next.accept(index + 1)), 6, 1);
-        if (draft == null || preview.count > 1) append(root, actions, 6);
+        size.setMargins(0, dp(10), 0, dp(4));
+        root.addView(stage, size);
         if (toolbar != null) toolbar.run();
     }
 
@@ -2035,7 +2149,7 @@ public final class MainActivity extends Activity {
         startActivity(Intent.createChooser(send, uiText("مشاركة PDF")));
     }
 
-    private boolean needsUnlock() { return getPreferences(MODE_PRIVATE).getBoolean("app_lock", false); }
+    private boolean needsUnlock() { return preferences().getBoolean("app_lock", false); }
 
     private void showSecurity() {
         screen = Screen.SETTINGS;
@@ -2046,7 +2160,7 @@ public final class MainActivity extends Activity {
         append(body, text("اطلب البصمة أو رمز قفل الهاتف عند فتح التطبيق.", 15, MUTED, false), 4);
         boolean enabled = needsUnlock();
         append(body, button(enabled ? "إيقاف القفل" : "تفعيل القفل", PRIMARY, INK, () -> unlock(() -> {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("app_lock", !enabled).apply();
+            preferences().edit().putBoolean("app_lock", !enabled).apply();
             notifyUser(enabled ? "تم إيقاف القفل." : "تم تفعيل القفل.");
             showSecurity();
         })), 10);
@@ -2058,13 +2172,13 @@ public final class MainActivity extends Activity {
         privacy.setChecked(protectScreen());
         tintSwitch(privacy);
         privacy.setOnCheckedChangeListener((view, checked) -> {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("secure_screen", checked).apply();
+            preferences().edit().putBoolean("secure_screen", checked).apply();
             updateScreenPrivacy();
         });
         append(body, privacy, 7);
     }
 
-    private boolean protectScreen() { return getPreferences(MODE_PRIVATE).getBoolean("secure_screen", true); }
+    private boolean protectScreen() { return preferences().getBoolean("secure_screen", true); }
 
     private void updateScreenPrivacy() {
         if (protectScreen()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -2094,7 +2208,7 @@ public final class MainActivity extends Activity {
             for (int index = rowStart; index < Math.min(rowStart + 3, colors.length); index++) {
                 AppearanceAccent choice = colors[index];
                 append(row, colorChoice(choice.label, choice.darkText, choice == selected, () -> {
-                    getPreferences(MODE_PRIVATE).edit().putString("appearance_accent", choice.key).apply();
+                    preferences().edit().putString("appearance_accent", choice.key).apply();
                     appearanceContent(body, dialog);
                 }), index == rowStart ? 0 : 7, 1);
             }
@@ -2107,7 +2221,7 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < modes.length; i++) {
             String mode = modes[i];
             append(body, settingChoice(names[i], marks[i], appearanceMode().equals(mode), () -> {
-                getPreferences(MODE_PRIVATE).edit().putString("appearance", mode).apply();
+                preferences().edit().putString("appearance", mode).apply();
                 appearanceContent(body, dialog);
             }), 4);
         }
@@ -2244,7 +2358,7 @@ public final class MainActivity extends Activity {
     private void setLanguage(android.app.Dialog dialog, String language) {
         dialog.dismiss();
         if (english == language.equals("en")) return;
-        getPreferences(MODE_PRIVATE).edit().putString("language", language).apply();
+        preferences().edit().putString("language", language).apply();
         recreate();
     }
 
@@ -2369,7 +2483,7 @@ public final class MainActivity extends Activity {
         body.setOnApplyWindowInsetsListener((view, insets) -> {
             Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
                     | WindowInsets.Type.ime());
-            body.setPadding(safe.left + dp(20), safe.top + dp(6), safe.right + dp(20), safe.bottom + dp(10));
+            body.setPadding(safe.left + dp(16), safe.top + dp(6), safe.right + dp(16), safe.bottom + dp(10));
             return WindowInsets.CONSUMED;
         });
         dialog.setContentView(body);
@@ -2433,12 +2547,12 @@ public final class MainActivity extends Activity {
     }
 
     private AppearanceAccent appearanceAccent() {
-        android.content.SharedPreferences preferences = getPreferences(MODE_PRIVATE);
+        android.content.SharedPreferences preferences = preferences();
         return AppearanceAccent.fromPreference(preferences.getString("appearance_accent", null),
                 preferences.getBoolean("burgundy", false));
     }
 
-    private String appearanceMode() { return getPreferences(MODE_PRIVATE).getString("appearance", "system"); }
+    private String appearanceMode() { return preferences().getString("appearance", "dark"); }
 
     private String appearanceLabel() {
         return switch (appearanceMode()) {
@@ -2461,12 +2575,12 @@ public final class MainActivity extends Activity {
         if (!lightAppearance) return;
         int theme = getResources().getIdentifier("AppThemeLight", "style", getPackageName());
         if (theme != 0) setTheme(theme);
-        INK = 0xFF242424;
-        MUTED = 0xFF555555;
-        BACKGROUND = 0xFFF5F5F5;
-        PALE = 0xFFE9E9E9;
+        INK = 0xFF1B271F;
+        MUTED = 0xFF405344;
+        BACKGROUND = 0xFFF5F6F2;
+        PALE = 0xFFEEF1ED;
         PAPER = Color.WHITE;
-        BORDER = 0xFFD6D6D6;
+        BORDER = 0xFFD5DDD2;
         WARNING = 0xFF874F15;
         WARNING_SURFACE = 0xFFFFF2E1;
         DANGER = 0xFF8E2C25;
@@ -2607,7 +2721,7 @@ public final class MainActivity extends Activity {
     }
 
     private void createBackup(char[] password) {
-        java.util.Set<String> names = getPreferences(MODE_PRIVATE).getStringSet("family_members", java.util.Set.of());
+        java.util.Set<String> names = preferences().getStringSet("family_members", java.util.Set.of());
         byte[] family = new org.json.JSONArray(names).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
         runJob(password == null ? "جارٍ إعداد النسخة…" : "جارٍ إعداد النسخة وتشفيرها…", () -> {
             File target = File.createTempFile("mustamsakati-", ".mskb", TransferProvider.folder(this, "backups"));
@@ -2677,7 +2791,7 @@ public final class MainActivity extends Activity {
         pendingRestore = prepared;
         BackupArchive.Restored summary = prepared.preview();
         java.util.Set<String> additions = backupFamily(summary.family());
-        additions.removeAll(getPreferences(MODE_PRIVATE).getStringSet("family_members", java.util.Set.of()));
+        additions.removeAll(preferences().getStringSet("family_members", java.util.Set.of()));
         for (ArchiveStore.Document document : docs) additions.remove(document.member());
         LinearLayout body = vertical();
         Dialog dialog = centerDialog(body);
@@ -2721,8 +2835,8 @@ public final class MainActivity extends Activity {
             try (prepared) {
                 BackupArchive.Restored result = prepared.apply();
                 java.util.Set<String> names = backupFamily(result.family());
-                names.addAll(getPreferences(MODE_PRIVATE).getStringSet("family_members", java.util.Set.of()));
-                getPreferences(MODE_PRIVATE).edit().putStringSet("family_members", names).apply();
+                names.addAll(preferences().getStringSet("family_members", java.util.Set.of()));
+                preferences().edit().putStringSet("family_members", names).apply();
                 return null;
             }
         }, result -> {
@@ -2904,11 +3018,11 @@ public final class MainActivity extends Activity {
         root = vertical();
         root.setBackgroundColor(BACKGROUND);
         root.setLayoutDirection(layoutDirection());
-        root.setPadding(dp(20), dp(6), dp(20), dp(10));
+        root.setPadding(dp(16), dp(6), dp(16), dp(10));
         root.setOnApplyWindowInsetsListener((view, compatibility) -> {
             Insets safe = compatibility.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
                     | WindowInsets.Type.ime());
-            view.setPadding(safe.left + dp(20), safe.top + dp(6), safe.right + dp(20), safe.bottom + dp(10));
+            view.setPadding(safe.left + dp(16), safe.top + dp(6), safe.right + dp(16), safe.bottom + dp(10));
             return WindowInsets.CONSUMED;
         });
         screenHost.addView(root, new FrameLayout.LayoutParams(-1, -1));
@@ -2926,18 +3040,23 @@ public final class MainActivity extends Activity {
     private void navigation(String title, View start, View end) {
         LinearLayout bar = horizontal();
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        int actionWidth = dp(54);
+        int actionWidth = dp(44);
         if (end instanceof TextView label) {
             actionWidth = Math.max(actionWidth, Math.min(dp(100), (int) Math.ceil(label.getPaint().measureText(label.getText().toString()))
                     + label.getPaddingLeft() + label.getPaddingRight() + dp(2)));
         }
-        bar.addView(start == null ? new View(this) : start, new LinearLayout.LayoutParams(actionWidth, dp(48)));
-        TextView heading = text(title, 23, INK, true);
+        bar.addView(start == null ? new View(this) : start, new LinearLayout.LayoutParams(actionWidth, dp(44)));
+        TextView heading = text(title, 20, INK, true);
         heading.setGravity(Gravity.CENTER);
         heading.setAccessibilityHeading(true);
         append(bar, heading, 4, 1);
-        bar.addView(end == null ? new View(this) : end, new LinearLayout.LayoutParams(actionWidth, dp(48)));
+        bar.addView(end == null ? new View(this) : end, new LinearLayout.LayoutParams(actionWidth, dp(44)));
         append(root, bar, 4);
+        View divider = new View(this);
+        divider.setBackgroundColor(BORDER);
+        LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(-1, dp(1));
+        line.topMargin = dp(9);
+        root.addView(divider, line);
     }
 
     private LinearLayout decoratedButton(String label, int mark, int fill, int color, Runnable action) {
@@ -3146,6 +3265,13 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, weight);
         params.setMarginStart(dp(gap));
         parent.addView(child, params);
+    }
+
+    private static int mix(int foreground, int background, float amount) {
+        return Color.rgb(
+                Math.round(Color.red(background) + (Color.red(foreground) - Color.red(background)) * amount),
+                Math.round(Color.green(background) + (Color.green(foreground) - Color.green(background)) * amount),
+                Math.round(Color.blue(background) + (Color.blue(foreground) - Color.blue(background)) * amount));
     }
 
     private GradientDrawable shape(int color, int radius) {

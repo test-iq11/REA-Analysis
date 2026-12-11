@@ -21,7 +21,7 @@ mkdir -p "$(dirname -- "$output")" "$work/classes" "$work/dex"
 sed 's@<manifest xmlns:android="http://schemas.android.com/apk/res/android">@<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="iq.mustamsakati.rebuild">@' \
     "$project/app/src/main/AndroidManifest.xml" > "$work/AndroidManifest.xml"
 "$tools/aapt2" link -o "$work/unsigned.apk" -I "$platform" --manifest "$work/AndroidManifest.xml" --debug-mode \
-    -A "$project/app/src/main/assets" --min-sdk-version 32 --target-sdk-version 36 --version-code 12 --version-name 1.9.1 "$work/res.zip"
+    -A "$project/app/src/main/assets" --min-sdk-version 32 --target-sdk-version 36 --version-code 13 --version-name 2.0.0 "$work/res.zip"
 find "$project/app/src/main/java" -name '*.java' -print | sort > "$work/sources"
 java -m jdk.compiler/com.sun.tools.javac.Main -source 17 -target 17 -Xlint:-options -encoding UTF-8 -classpath "$platform" \
     -d "$work/classes" "@$work/sources"
